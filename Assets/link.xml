@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Защита от обрезки кода (IL2CPP + Strip Engine Code = включено).
+
+  Кубы создаются во время выполнения через GameObject.CreatePrimitive, а типы
+  коллайдеров нигде в коде явно не упоминаются. Из-за обрезки движкового кода
+  BoxCollider мог вырезаться из сборки: кубы рисовались, но пола-коллайдера не
+  было, и игрок падал сквозь пол. Здесь физические типы сохраняются принудительно.
+-->
+<linker>
+  <assembly fullname="UnityEngine.PhysicsModule">
+    <type fullname="UnityEngine.Physics" preserve="all"/>
+    <type fullname="UnityEngine.BoxCollider" preserve="all"/>
+    <type fullname="UnityEngine.SphereCollider" preserve="all"/>
+    <type fullname="UnityEngine.CapsuleCollider" preserve="all"/>
+    <type fullname="UnityEngine.MeshCollider" preserve="all"/>
+    <type fullname="UnityEngine.CharacterController" preserve="all"/>
+    <type fullname="UnityEngine.Rigidbody" preserve="all"/>
+    <type fullname="UnityEngine.Collider" preserve="all"/>
+    <type fullname="UnityEngine.RaycastHit" preserve="all"/>
+  </assembly>
+  <assembly fullname="UnityEngine.CoreModule">
+    <type fullname="UnityEngine.GameObject" preserve="all"/>
+    <type fullname="UnityEngine.PrimitiveType" preserve="all"/>
+  </assembly>
+  <assembly fullname="UnityEngine.UI" preserve="all"/>
+  <assembly fullname="UnityEngine.UIModule" preserve="all"/>
+</linker>
