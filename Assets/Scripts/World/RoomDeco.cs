@@ -36,6 +36,7 @@ public static class RoomDeco
         else if (variant == 5) Court(holder, height, backrooms);
         else if (variant == 6) Blocks(holder, height, backrooms);
         else if (variant == 7) Snake(holder, height, backrooms);
+        else if (variant == 8) Level9(holder, height, backrooms);
         else if (variant == 10) Pool(holder, lay, height, backrooms);
         else if (lay.Corridor) Corridor(holder, rnd, hx, hz, height, backrooms);
         else if (hx > 8f) Huge(holder, rnd, hx, hz, height, backrooms, variant);
@@ -369,6 +370,79 @@ public static class RoomDeco
         for (var i = 0; i < plan.Length; i++) SlabWall(p, plan[i], height, mat, backrooms);
         Lamps(p, height, -14f, 6f, 0f);
         Lamps(p, height, 14f, 6f, 0f);
+    }
+
+
+    /// Комната 9 — по схеме игрока. Координаты: +X — верх схемы (выход),
+    /// -Z — лево схемы (маленькая комната с дверью и трещина), +Z — право
+    /// схемы (тумбы и доски). Комнаты Гула нет: Гул на этой стадии не
+    /// спавнится (см. Gul.Spawn).
+    private static void Level9(Transform p, float height, bool backrooms)
+    {
+        var mat = backrooms ? RoomBuilder.BackWallMaterial() : RoomBuilder.RealWallMaterial();
+        const float th = 0.3f;
+
+        // Стартовая комната внизу схемы: перегородка с проёмом по центру.
+        Props.InteriorWall(p, new Vector3(-14f, 0f, -9.5f), 7f, height, th, true, mat, backrooms);
+        Props.InteriorWall(p, new Vector3(-14f, 0f, 4.5f), 17f, height, th, true, mat, backrooms);
+        Props.InteriorWall(p, new Vector3(-17f, 0f, 2f), 6f, height, th, false, mat, backrooms);
+
+        // Маленькая комната слева схемы (юг, -Z): стены по периметру,
+        // дверь в её нижнем углу (проём X=-5 в стене Z=-7.5) и открытая
+        // створка. Внутри — перегородка, как кабинки на схеме.
+        Props.InteriorWall(p, new Vector3(-6f, 0f, -10.25f), 5.5f, height, th, true, mat, backrooms);
+        Props.InteriorWall(p, new Vector3(4f, 0f, -10.25f), 5.5f, height, th, true, mat, backrooms);
+        Props.InteriorWall(p, new Vector3(-5.9f, 0f, -7.5f), 0.2f, height, th, false, mat, backrooms);
+        Props.InteriorWall(p, new Vector3(0.1f, 0f, -7.5f), 7.8f, height, th, false, mat, backrooms);
+        Props.InteriorWall(p, new Vector3(-1f, 0f, -11f), 4f, height, th, true, mat, backrooms);
+        // Створка двери, приоткрытая внутрь маленькой комнаты.
+        var door = Greybox.BoxMat(p, "Level9Door", new Vector3(-4.55f, 1.05f, -8.15f),
+            new Vector3(0.08f, 2.1f, 1.15f),
+            Greybox.Mat(backrooms ? new Color(0.45f, 0.32f, 0.16f) : new Color(0.55f, 0.40f, 0.24f)));
+        door.transform.localRotation = Quaternion.Euler(0f, 35f, 0f);
+        Greybox.BoxMat(p, "Level9DoorFrame", new Vector3(-5f, 2.25f, -7.5f),
+            new Vector3(1.5f, 0.3f, 0.36f), mat, false);
+
+        // Центральная комната со столами: П-образные перегородки с проёмами
+        // снизу и сверху схемы (запад/восток по X).
+        Props.InteriorWall(p, new Vector3(2f, 0f, -2.5f), 5f, height, th, true, mat, backrooms);
+        Props.InteriorWall(p, new Vector3(2f, 0f, 3.5f), 3f, height, th, true, mat, backrooms);
+        Props.InteriorWall(p, new Vector3(12f, 0f, -2.5f), 5f, height, th, true, mat, backrooms);
+        Props.InteriorWall(p, new Vector3(12f, 0f, 3.5f), 3f, height, th, true, mat, backrooms);
+        Props.InteriorWall(p, new Vector3(7f, 0f, -5f), 10f, height, th, false, mat, backrooms);
+        Props.InteriorWall(p, new Vector3(7f, 0f, 5f), 10f, height, th, false, mat, backrooms);
+        for (var i = 0; i < 3; i++)
+            for (var j = 0; j < 2; j++)
+                Props.AddDesk(p, new Vector3(4.5f + i * 2.6f, 0f, -2.2f + j * 4.4f), 90f);
+
+        // Тумбы сверху-слева схемы (северо-запад по плану: +X, -Z).
+        Props.AddShelf(p, new Vector3(17.5f, 0f, -11f), 0f, 2.4f, 1.8f);
+        Props.AddShelf(p, new Vector3(14.5f, 0f, -11.5f), 0f, 1.6f, 1.5f);
+        Props.AddShelf(p, new Vector3(11.5f, 0f, -11.5f), 0f, 1.6f, 1.5f);
+
+        // Тумбы и доски справа схемы (+Z).
+        Props.AddShelf(p, new Vector3(15f, 0f, 11f), 0f, 2.2f, 1.8f);
+        Props.AddShelf(p, new Vector3(11.5f, 0f, 11.5f), 0f, 1.8f, 1.6f);
+        Props.AddShelf(p, new Vector3(8f, 0f, 11.5f), 0f, 1.8f, 1.6f);
+        var boardMat = Greybox.Mat(new Color(0.52f, 0.38f, 0.22f));
+        for (var i = 0; i < 6; i++)
+        {
+            var b = Greybox.BoxMat(p, "Level9Boards" + i,
+                new Vector3(2f + (i % 3) * 3.2f, 0.12f + (i / 3) * 0.14f, 9.5f + (i % 2) * 1.6f),
+                new Vector3(2.4f, 0.1f, 0.5f), boardMat);
+            b.transform.localRotation = Quaternion.Euler(0f, 18f * i, 0f);
+        }
+
+        // Коридор к выходу наверху схемы (+X): стены по бокам проёма.
+        Props.InteriorWall(p, new Vector3(16.5f, 0f, -3.2f), 7f, height, th, false, mat, backrooms);
+        Props.InteriorWall(p, new Vector3(16.5f, 0f, 3.2f), 7f, height, th, false, mat, backrooms);
+
+        // Г-образный коридор внизу-справа схемы (-X, +Z).
+        Props.InteriorWall(p, new Vector3(-8f, 0f, 8f), 12f, height, th, false, mat, backrooms);
+        Props.InteriorWall(p, new Vector3(-2f, 0f, 10.5f), 5f, height, th, true, mat, backrooms);
+
+        Lamps(p, height, -12f, 14f, 0f);
+        Lamps(p, height, -4f, 8f, -9f);
     }
 
     /// Комната 11 — «Water Hall»: полностью переделана под референс

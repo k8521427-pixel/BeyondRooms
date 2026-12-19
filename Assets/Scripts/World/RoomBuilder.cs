@@ -134,6 +134,7 @@ public static class RoomBuilder
         if (v == 5) return CourtLayout();
         if (v == 6) return BlocksLayout();
         if (v == 7) return SnakeLayout();
+        if (v == 8) return Level9Layout();
         if (v == 10) return PoolLayout();
         return v >= 8 ? HugeLayout() : SquareLayout();
     }
@@ -216,6 +217,27 @@ public static class RoomBuilder
             PoolHalfX = 9f,
             PoolHalfZ = 6f,
             PoolDepth = 1.8f,
+        };
+    }
+
+    /// Комната 9 — по схеме игрока (план сверху): старт в маленькой комнате
+    /// внизу, выход наверху, трещина слева-центр, маленькая комната с дверью
+    /// слева, тумбы сверху-слева и справа, центральная комната со столами.
+    /// В координатах игры «верх схемы» — восток (+X, там выход), «лево
+    /// схемы» — юг (-Z): так выход остаётся в восточной стене, как умеет
+    /// механика, а план читается тем же при камере сверху.
+    public static Layout Level9Layout()
+    {
+        return new Layout
+        {
+            HalfX = 20f,
+            HalfZ = 13f,
+            Corridor = false,
+            ExitEast = true,
+            CustomSpawn = true,
+            SpawnX = -17.5f,               // стартовая комната внизу схемы
+            SpawnZ = -3f,
+            SpawnYaw = 90f,                // смотрим на восток, к выходу
         };
     }
 

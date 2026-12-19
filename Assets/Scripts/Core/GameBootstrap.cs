@@ -349,6 +349,26 @@ public class GameBootstrap : MonoBehaviour
             yield return new WaitForSecondsRealtime(0.6f);
         }
 
+        // -top: снимок плана сверху без крыши — потолки и ламповые панели
+        // прячем, камеру поднимаем над комнатой и смотрим строго вниз.
+        // Верх кадра — восток (+X, выход), лево кадра — юг (-Z), как на схеме.
+        if (HasArg("-top"))
+        {
+            foreach (var r in Object.FindObjectsByType<MeshRenderer>(FindObjectsSortMode.None))
+                if (r.name == "Ceiling" || r.name == "ExitCeil" || r.name == "LampPanel")
+                    r.enabled = false;
+            var cam = Player != null ? Player.Cam : Camera.main;
+            if (cam != null)
+            {
+                cam.transform.SetParent(null);
+                cam.transform.position = new Vector3(0f, 55f, 0f);
+                cam.transform.rotation = Quaternion.Euler(90f, 90f, 0f);
+                cam.fieldOfView = 50f;
+                cam.farClipPlane = 200f;
+            }
+            yield return new WaitForSecondsRealtime(0.5f);
+        }
+
         // Диагностика снимка: какой экран меню активен в момент кадра.
         var pmDiag = Object.FindFirstObjectByType<PauseMenuController>();
         if (pmDiag != null)
@@ -392,6 +412,32 @@ public class GameBootstrap : MonoBehaviour
             yield return new WaitForSecondsRealtime(1.5f);
             Application.Quit(0);
             yield break;
+        }
+
+        // -topshot: план сверху без крыши (проверка схемы уровня).
+        // Потолки прячем, туман убираем, камера — ортографическая над залом,
+        // верх кадра — восток (+X, выход), право кадра — +Z.
+        if (HasArg("-topshot"))
+        {
+            var room = InBackrooms ? Cur.Back : Cur.Real;
+            if (room != null)
+                foreach (var r in room.GetComponentsInChildren<MeshRenderer>(true))
+                    if (r.name == "Ceiling" || r.name == "ExitCeil" || r.name.Contains("LampPanel"))
+                        r.enabled = false;
+            RenderSettings.fogDensity = 0.001f;
+            RenderSettings.ambientLight = new Color(0.55f, 0.52f, 0.42f);
+            var cam = Player.Cam;
+            if (cam != null)
+            {
+                Player.enabled = false;
+                cam.transform.position = new Vector3(1f, 48f, 0f);
+                cam.transform.rotation = Quaternion.LookRotation(Vector3.down, Vector3.right);
+                cam.orthographic = true;
+                cam.orthographicSize = 22.5f;
+                var fx = cam.GetComponent<PostFX>();
+                if (fx != null) fx.enabled = false;
+            }
+            yield return new WaitForSecondsRealtime(0.5f);
         }
 
         ScreenCapture.CaptureScreenshot(path);
@@ -542,7 +588,7 @@ public class GameBootstrap : MonoBehaviour
             // Комнаты 3–8 (варианты 2..7) — авторские планы: их строим кодом
             // ВСЕГДА, даже если в сцене лежат запечённые версии, иначе
             // показывался бы старый зал вместо нового плана.
-            if (i >= 2 && i <= 7)
+            if (i >= 2 && i <= 8)
             {
                 if (fromScene)
                 {
@@ -579,9 +625,13 @@ public class GameBootstrap : MonoBehaviour
             {
                 var wallX = (lay.ExitEast ? -1f : 1f) * (lay.HalfX - 0.08f);
                 var yaw = lay.ExitEast ? 90f : -90f;
-                Props.AddNeonCrack(s.Real, new Vector3(wallX, 0f, 0f), yaw);
-                Props.AddNeonCrack(s.Back, new Vector3(wallX, 0f, 0f), yaw);
-                s.CrackPos = new Vector3(wallX, 1.3f, 0f);
+                var crackAt = new Vector3(wallX, 0f, 0f);
+                // Уровень 9: трещина слева-центр схемы — на стене маленькой
+                // комнаты (Z=-7.5), а не на стене спавна.
+                if (i == 8) { crackAt = new Vector3(-1f, 0f, -7.25f); yaw = 0f; }
+                Props.AddNeonCrack(s.Real, crackAt, yaw);
+                Props.AddNeonCrack(s.Back, crackAt, yaw);
+                s.CrackPos = crackAt + new Vector3(0f, 1.3f, 0f);
                 s.HasCrack = true;
             }
 
@@ -628,6 +678,10 @@ public class GameBootstrap : MonoBehaviour
                     // плиты, рядом со спавном игрока.
                     if (lay.HasPool)
                         pos = new Vector3(lay.SpawnX + 3f, Cabinet.Height * 0.5f, 0f);
+
+                    // Уровень 9: тумба у стеллажей справа схемы (+Z).
+                    if (i == 8)
+                        pos = new Vector3(6f, Cabinet.Height * 0.5f, 10f);
 
                     blocks[b] = Cabinet.Create(s.Real, pos);
                 }
