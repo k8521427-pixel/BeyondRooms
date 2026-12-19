@@ -441,8 +441,63 @@ public static class RoomDeco
         Props.InteriorWall(p, new Vector3(-8f, 0f, 8f), 12f, height, th, false, mat, backrooms);
         Props.InteriorWall(p, new Vector3(-2f, 0f, 10.5f), 5f, height, th, true, mat, backrooms);
 
+        // Листы бумаги: разбросаны по полу, столам и у двери маленькой
+        // комнаты. Тонкие плитки без коллайдеров, часть — с каракулями
+        // (тёмные полоски-строки поверх листа).
+        PaperScatter(p, backrooms);
+
         Lamps(p, height, -12f, 14f, 0f);
         Lamps(p, height, -4f, 8f, -9f);
+    }
+
+    /// Листы бумаги на уровне 9: детерминированный разброс по полу
+    /// (старт, центральная комната, коридоры, у двери) и на столах.
+    private static void PaperScatter(Transform p, bool backrooms)
+    {
+        var rnd = new Props.Rand(809);
+        var white = Greybox.Mat(backrooms ? new Color(0.82f, 0.78f, 0.62f) : new Color(0.92f, 0.91f, 0.86f));
+        var yellow = Greybox.Mat(backrooms ? new Color(0.76f, 0.68f, 0.44f) : new Color(0.88f, 0.82f, 0.62f));
+        var ink = Greybox.Mat(new Color(0.16f, 0.15f, 0.18f));
+
+        // Центры зон разброса: старт, центр, маленькая комната, коридоры, выход.
+        var zones = new[]
+        {
+            new Vector3(-16f, 0f, 0f), new Vector3(-10f, 0f, -4f),
+            new Vector3(7f, 0f, 0f), new Vector3(-2f, 0f, -10f),
+            new Vector3(-5f, 0f, -6f), new Vector3(14f, 0f, 0f),
+            new Vector3(-8f, 0f, 10f), new Vector3(4f, 0f, 10f),
+        };
+        var n = 0;
+        foreach (var z in zones)
+            for (var i = 0; i < 7; i++)
+                Paper(p, "Paper" + n++, z + new Vector3(rnd.Range(-2.6f, 2.6f), 0.012f + i * 0.0015f,
+                    rnd.Range(-2.2f, 2.2f)), rnd.Range(0f, 360f),
+                    rnd.RangeInt(0, 1) == 0 ? white : yellow, ink, rnd.RangeInt(0, 1) == 0);
+
+        // Листы на столах центральной комнаты (столешница y=0.78).
+        for (var i = 0; i < 3; i++)
+            for (var j = 0; j < 2; j++)
+                for (var k = 0; k < 3; k++)
+                    Paper(p, "PaperDesk" + n++,
+                        new Vector3(4.5f + i * 2.6f + rnd.Range(-0.25f, 0.25f),
+                            0.792f + k * 0.002f, -2.2f + j * 4.4f + rnd.Range(-0.45f, 0.45f)),
+                        rnd.Range(0f, 360f), rnd.RangeInt(0, 1) == 0 ? white : yellow, ink, k != 1);
+    }
+
+    /// Один лист A4 с необязательными каракулями-строками.
+    private static void Paper(Transform p, string name, Vector3 pos, float yaw,
+        Material mat, Material ink, bool scribbles)
+    {
+        var sheet = Greybox.BoxMat(p, name, pos, new Vector3(0.30f, 0.004f, 0.42f), mat, false);
+        sheet.transform.localRotation = Quaternion.Euler(0f, yaw, 0f);
+        if (!scribbles) return;
+        for (var i = 0; i < 5; i++)
+        {
+            var line = Greybox.BoxMat(sheet.transform, "Ink" + i,
+                new Vector3(0f, 0.6f, -0.32f + i * 0.16f),
+                new Vector3(0.72f, 0.4f, 0.05f), ink, false);
+            line.transform.localRotation = Quaternion.identity;
+        }
     }
 
     /// Комната 11 — «Water Hall»: полностью переделана под референс
