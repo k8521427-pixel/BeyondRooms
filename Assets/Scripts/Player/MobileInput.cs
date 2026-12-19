@@ -40,7 +40,9 @@ public class MobileInput : MonoBehaviour
     private const string KeyBtnSize = "hud_btn_size";
 
     /// Множитель размера кнопок и джойстика. 1 — размер под экран по
-    /// умолчанию, меньше — компактнее, больше — крупнее.
+    /// умолчанию, меньше — компактнее, больше — крупнее. Базовый размер
+    /// в ComputeLayout увеличен на 25%: прежний максимум ползунка (100%
+    /// на подписи) оказался мелким, теперь он даёт комфортные ~125%.
     public static float ButtonScale
     {
         get
@@ -189,7 +191,7 @@ public class MobileInput : MonoBehaviour
         // и на приплюснутых экранах кнопка не вылезает за край.
         float side = Mathf.Min(w, h);
         var scale = ButtonScale;
-        float btn = side * 0.15f * scale;
+        float btn = side * 0.15f * scale * 1.25f;
         float gap = btn * 0.22f;
 
         // Джойстик масштабируется вместе с кнопками: держать его отдельно от
@@ -477,13 +479,14 @@ public class MobileInput : MonoBehaviour
 
     /// Джойстик: тёмная база, светлый центр и палочка. Тоже в стиле
     /// Hello Neighbor — приглушённые полупрозрачные круги без ярких заливок.
-    /// Джойстик как на скриншоте Hello Neighbor: БЕЛЫЙ октагон с толстой
-    /// чёрной обводкой и чёрная «палочка» внутри.
+    /// Джойстик как на скриншоте Hello Neighbor: октагон с толстой
+    /// обводкой и «палочка» внутри, но полупрозрачный — сквозь него
+    /// видно комнату. Палочка плотнее базы, чтобы читалась.
     private void DrawJoystick()
     {
-        DrawOctagon(_joyBase, _stickRadius, Color.black);
-        DrawOctagon(_joyBase, _stickRadius * 0.90f, Color.white);
-        DrawOctagon(_joyKnob, _stickKnob, Color.black);
+        DrawOctagon(_joyBase, _stickRadius, new Color(0f, 0f, 0f, 0.45f));
+        DrawOctagon(_joyBase, _stickRadius * 0.90f, new Color(1f, 1f, 1f, 0.50f));
+        DrawOctagon(_joyKnob, _stickKnob, new Color(0f, 0f, 0f, 0.68f));
     }
 
     private static Texture2D OctaTex()
@@ -500,18 +503,19 @@ public class MobileInput : MonoBehaviour
         GUI.color = prev;
     }
 
-    /// Кнопка: чёрный октагон, белая обводка, белая иконка.
-    /// При нажатии обводка становится толще — видно отклик.
+    /// Кнопка: полупрозрачный тёмный октагон, полупрозрачная белая
+    /// обводка, плотная белая иконка. При нажатии заливка плотнее и
+    /// обводка толще — видно отклик, а комната сквозь кнопку видна.
     private static void DrawNeighborButton(Rect r, Texture2D icon, bool active, string fallback)
     {
         var c = new Vector2(r.center.x, r.center.y);
         var rad = r.height * 0.5f;
 
-        // Обводка (белая) + тёмная заливка внутри.
-        DrawOctagon(c, rad, Color.white);
+        // Обводка (белая) + тёмная заливка внутри, обе полупрозрачные.
+        DrawOctagon(c, rad, new Color(1f, 1f, 1f, active ? 0.75f : 0.55f));
         DrawOctagon(c, rad * (active ? 0.86f : 0.90f), active
-            ? new Color(0.16f, 0.16f, 0.16f, 0.98f)
-            : new Color(0.05f, 0.05f, 0.05f, 0.96f));
+            ? new Color(0.16f, 0.16f, 0.16f, 0.72f)
+            : new Color(0.05f, 0.05f, 0.05f, 0.48f));
 
         if (icon != null)
         {
@@ -519,7 +523,7 @@ public class MobileInput : MonoBehaviour
             var w = h * (icon.width / (float)icon.height);
             var ir = new Rect(c.x - w * 0.5f, c.y - h * 0.5f, w, h);
             var prev = GUI.color;
-            GUI.color = Color.white;
+            GUI.color = new Color(1f, 1f, 1f, 0.95f);
             GUI.DrawTexture(ir, icon, ScaleMode.ScaleToFit, true);
             GUI.color = prev;
         }
@@ -528,7 +532,7 @@ public class MobileInput : MonoBehaviour
             var sty = GuiStyles.Label(Mathf.RoundToInt(rad * 0.34f),
                 TextAnchor.MiddleCenter, FontStyle.Bold);
             var prev = GUI.color;
-            GUI.color = Color.white;
+            GUI.color = new Color(1f, 1f, 1f, 0.95f);
             GUI.Label(r, fallback, sty);
             GUI.color = prev;
         }
@@ -558,22 +562,22 @@ public class MobileInput : MonoBehaviour
         DrawNeighborButton(r, null, _destroyFinger >= 0, "РАЗБИТЬ x" + Mathf.Max(0, left));
     }
 
-    /// Кнопка постановки точки доски: тот же чёрный октагон, что и остальные,
-    /// но с белым ромбом внутри — видно, что это «точка».
+    /// Кнопка постановки точки доски: тот же полупрозрачный октагон, что
+    /// и остальные, но с белым ромбом внутри — видно, что это «точка».
     private static void DrawPointButton(Rect r)
     {
         var c = new Vector2(r.center.x, r.center.y);
         var rad = r.height * 0.5f;
 
-        DrawOctagon(c, rad, Color.white);
-        DrawOctagon(c, rad * 0.90f, new Color(0.05f, 0.05f, 0.05f, 0.96f));
+        DrawOctagon(c, rad, new Color(1f, 1f, 1f, 0.55f));
+        DrawOctagon(c, rad * 0.90f, new Color(0.05f, 0.05f, 0.05f, 0.48f));
 
         // Ромб: повёрнутый на 45° квадрат.
         var s = rad * 0.34f;
         var prevMatrix = GUI.matrix;
         GUIUtility.RotateAroundPivot(45f, c);
         var prev = GUI.color;
-        GUI.color = Color.white;
+        GUI.color = new Color(1f, 1f, 1f, 0.92f);
         GUI.DrawTexture(new Rect(c.x - s * 0.5f, c.y - s * 0.5f, s, s), Texture2D.whiteTexture);
         GUI.color = prev;
         GUI.matrix = prevMatrix;

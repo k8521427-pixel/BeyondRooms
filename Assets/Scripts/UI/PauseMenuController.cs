@@ -1014,16 +1014,18 @@ return rt;
 
         _pausePanel.SetActive(false);
 
-        // Отдельная кнопка паузы для телефона (там нет ESC): маленькая, справа сверху.
+        // Отдельная кнопка паузы для телефона (там нет ESC): справа сверху,
+        // крупная и полупрозрачная, как остальные экранные кнопки.
         var mb = DefaultControls.CreateButton(Skin());
         mb.name = "MobilePauseButton";
-        Place(mb, _canvas.transform, Vector2.zero, new Vector2(110f, 70f));
+        Place(mb, _canvas.transform, Vector2.zero, new Vector2(138f, 88f));
         var mrt = mb.GetComponent<RectTransform>();
         mrt.anchorMin = mrt.anchorMax = new Vector2(1f, 1f);
         mrt.pivot = new Vector2(1f, 1f);
         mrt.anchoredPosition = new Vector2(-20f, -20f);
         var mlabel = mb.GetComponentInChildren<Text>();
-        if (mlabel != null) { mlabel.text = "II"; mlabel.font = font; mlabel.fontSize = 30; }
+        if (mlabel != null) { mlabel.text = "II"; mlabel.font = font; mlabel.fontSize = 36; }
+        StyleButtonColor(mb.GetComponent<Button>(), new Color(0.08f, 0.08f, 0.09f, 0.50f), font);
         mb.GetComponent<Button>().onClick.AddListener(TogglePause);
         _mobilePauseButton = mb;
         _mobilePauseButton.SetActive(MobileInputActive());
@@ -1031,13 +1033,14 @@ return rt;
         // Кнопка админ-меню (только на телефоне): под кнопкой паузы.
         var ab = DefaultControls.CreateButton(Skin());
         ab.name = "MobileAdminButton";
-        Place(ab, _canvas.transform, Vector2.zero, new Vector2(110f, 70f));
+        Place(ab, _canvas.transform, Vector2.zero, new Vector2(138f, 88f));
         var art = ab.GetComponent<RectTransform>();
         art.anchorMin = art.anchorMax = new Vector2(1f, 1f);
         art.pivot = new Vector2(1f, 1f);
-        art.anchoredPosition = new Vector2(-20f, -100f);
+        art.anchoredPosition = new Vector2(-20f, -118f);
         var alabel = ab.GetComponentInChildren<Text>();
-        if (alabel != null) { alabel.text = "ADM"; alabel.font = font; alabel.fontSize = 24; }
+        if (alabel != null) { alabel.text = "ADM"; alabel.font = font; alabel.fontSize = 30; }
+        StyleButtonColor(ab.GetComponent<Button>(), new Color(0.08f, 0.08f, 0.09f, 0.50f), font);
         ab.GetComponent<Button>().onClick.AddListener(ToggleAdmin);
         _mobileAdminButton = ab;
         _mobileAdminButton.SetActive(MobileInputActive());
