@@ -1,0 +1,53 @@
+name: Build Linux
+
+# Сборка BeyondRooms под Linux для тестов.
+# Запуск вручную (Actions -> Build Linux -> Run workflow) или при пуше в main.
+# Нужны секреты репозитория: UNITY_LICENSE, UNITY_EMAIL, UNITY_PASSWORD
+# (см. LINUX_BUILD.md в корне репозитория).
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - "Assets/**"
+      - "Packages/**"
+      - "ProjectSettings/**"
+      - ".github/workflows/build-linux.yml"
+
+jobs:
+  build-linux:
+    name: Build StandaloneLinux64
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          lfs: true
+
+      - name: Cache Library
+        uses: actions/cache@v4
+        with:
+          path: Library
+          key: Library-Linux-${{ hashFiles('Assets/**', 'Packages/**', 'ProjectSettings/**') }}
+          restore-keys: |
+            Library-Linux-
+
+      - name: Build with GameCI
+        uses: game-ci/unity-builder@v4
+        env:
+          UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
+          UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
+          UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
+        with:
+          targetPlatform: StandaloneLinux64
+          # Версия Unity берётся из ProjectSettings/ProjectVersion.txt (6000.6.0f1).
+          buildName: BeyondRooms
+          buildsPath: build
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: BeyondRooms-Linux
+          path: build/StandaloneLinux64
+          if-no-files-found: error
