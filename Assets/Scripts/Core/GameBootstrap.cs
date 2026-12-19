@@ -1274,6 +1274,21 @@ public class GameBootstrap : MonoBehaviour
         RenderSettings.fogColor = backrooms
             ? new Color(0.06f, 0.055f, 0.045f)
             : new Color(0.045f, 0.048f, 0.06f);
+        RenderSettings.fogDensity = 0.030f;
+
+        // Бассейн (стадия 11) — исключение: светлый бирюзовый туман и
+        // дневной ambient, как в референсах poolrooms. Остальные комнаты
+        // остаются тёмными, плотность тумана выше сбрасывается каждый раз.
+        if (StageIndex == 10)
+        {
+            RenderSettings.ambientLight = backrooms
+                ? new Color(0.30f, 0.38f, 0.30f)
+                : new Color(0.34f, 0.43f, 0.41f);
+            RenderSettings.fogColor = backrooms
+                ? new Color(0.42f, 0.58f, 0.46f)
+                : new Color(0.52f, 0.72f, 0.68f);
+            RenderSettings.fogDensity = 0.011f;
+        }
         for (var i = 0; i < Stages.Length; i++)
         {
             var cur = i == StageIndex;

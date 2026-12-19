@@ -275,10 +275,10 @@ public static class RoomBuilder
         var poolRoom = room.Find("FloorEast") != null;
         if (poolRoom)
         {
-            floorMat = Greybox.Textured("pool_tiles", 1f, new Color(0.86f, 0.88f, 0.80f));
-            // Потолок уходит в тень: в референсе над Water Hall почти чёрная
-            // пустота, откуда падают отдельные полосы света.
-            ceilMat = Greybox.Textured("ceiling_tiles", 1f, new Color(0.36f, 0.41f, 0.36f));
+            floorMat = Greybox.Textured("pool_tiles", 1f, new Color(0.88f, 0.96f, 0.93f));
+            // Потолок светлый плиточный: в референсах poolrooms зал залит
+            // дневным светом сверху, тёмная пустота над головой не нужна.
+            ceilMat = Greybox.Textured("pool_tiles", 1f, new Color(0.80f, 0.90f, 0.88f));
             wallMat = PoolWallMaterial(backrooms);
         }
 

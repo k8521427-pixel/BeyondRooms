@@ -398,16 +398,104 @@ public static class RoomDeco
         Greybox.BoxMat(p, "PoolCover", new Vector3(0f, -0.06f, 0f),
             new Vector3(px * 2f, 0.12f, pz * 2f), tile);
 
-        // --- Круглые колонны в белой плитке ---
-        // Четыре колонны по бокам центрального прохода: он остаётся свободным
-        // для тумбы и копий, как и требует механика уровня.
-        var cols = new[]
+        // --- Колоннады в белой плитке (референсы poolrooms) ---
+        // Два ряда круглых колонн по бокам центрального прохода: он остаётся
+        // свободным для тумбы и копий, как и требует механика уровня.
+        // Второй ряд у стен даёт глубину и ритм пустого зала.
+        var colXs = new[] { -14f, -8f, -2f, 4f };
+        for (var i = 0; i < colXs.Length; i++)
         {
-            new Vector2(-8f, -6f), new Vector2(-8f, 6f),
-            new Vector2(8f, -6f), new Vector2(8f, 6f),
+            TiledColumn(p, "PoolColumnS" + i, colXs[i], -6f, 1.05f, height, columnTex);
+            TiledColumn(p, "PoolColumnN" + i, colXs[i], 6f, 1.05f, height, columnTex);
+        }
+        var colXs2 = new[] { -11f, -5f, 1f, 7f };
+        for (var i = 0; i < colXs2.Length; i++)
+        {
+            TiledColumn(p, "PoolColumnWallS" + i, colXs2[i], -11f, 0.85f, height, columnTex);
+            TiledColumn(p, "PoolColumnWallN" + i, colXs2[i], 11f, 0.85f, height, columnTex);
+        }
+
+        // Архитравы поверх колоннад и поперечные балки: в референсах потолок
+        // не плоская плита, а ритм балок и проёмов между ними.
+        for (var i = 0; i < 2; i++)
+        {
+            var z = (i == 0 ? -1f : 1f) * 6f;
+            Greybox.BoxMat(p, "PoolArchitrave" + i,
+                new Vector3(-5f, height - 0.45f, z),
+                new Vector3(26f, 0.9f, 0.55f), tile, false);
+        }
+        for (var i = 0; i < colXs.Length; i++)
+            Greybox.BoxMat(p, "PoolBeam" + i,
+                new Vector3(colXs[i], height - 0.4f, 0f),
+                new Vector3(0.55f, 0.8f, 12.6f), tile, false);
+
+        // --- Балконы вдоль длинных стен ---
+        // Плита на высоте 3.3 м, тонкие перила и стойки: второй ярус из
+        // референса с волнообразными балконами, упрощённый до PS2-примитивов.
+        for (var side = 0; side < 2; side++)
+        {
+            var sgn = side == 0 ? -1f : 1f;
+            var bz = sgn * (hz - 1.15f);
+            Greybox.BoxMat(p, "PoolBalcony" + side,
+                new Vector3(-2f, 3.3f, bz),
+                new Vector3(34f, 0.25f, 2.3f), tile, false);
+            Greybox.BoxMat(p, "PoolBalconyRail" + side,
+                new Vector3(-2f, 4.25f, bz - sgn * 1.05f),
+                new Vector3(34f, 0.09f, 0.09f), tile, false);
+            Greybox.BoxMat(p, "PoolBalconyRailLow" + side,
+                new Vector3(-2f, 3.85f, bz - sgn * 1.05f),
+                new Vector3(34f, 0.06f, 0.06f), tile, false);
+            for (var i = 0; i < 12; i++)
+                Greybox.BoxMat(p, "PoolBalconyPost" + side + "_" + i,
+                    new Vector3(-18f + i * 2.9f, 3.82f, bz - sgn * 1.05f),
+                    new Vector3(0.09f, 0.85f, 0.09f), tile, false);
+        }
+
+        // --- Арочные проёмы в боковых стенах (фальш-двери в никуда) ---
+        // Тёмная ниша с плиточной рамкой и полукруглой перемычкой из трёх
+        // сегментов: за ними нет комнат, как и положено лиминальному залу.
+        var nicheMat = Greybox.Mat(backrooms
+            ? new Color(0.10f, 0.14f, 0.10f)
+            : new Color(0.16f, 0.28f, 0.27f));
+        var archXs = new[] { -9.5f, -0.5f, 8.5f };
+        for (var side = 0; side < 2; side++)
+        {
+            var sgn = side == 0 ? -1f : 1f;
+            for (var i = 0; i < archXs.Length; i++)
+            {
+                var ax = archXs[i];
+                var az = sgn * (hz - 0.12f);
+                Greybox.BoxMat(p, "PoolArchNiche" + side + "_" + i,
+                    new Vector3(ax, 1.55f, az),
+                    new Vector3(2.3f, 3.1f, 0.15f), nicheMat, false);
+                for (var j = 0; j < 2; j++)
+                    Greybox.BoxMat(p, "PoolArchPost" + side + "_" + i + "_" + j,
+                        new Vector3(ax + (j == 0 ? -1.3f : 1.3f), 1.55f, az - sgn * 0.06f),
+                        new Vector3(0.3f, 3.1f, 0.22f), tile, false);
+                Greybox.BoxMat(p, "PoolArchTop" + side + "_" + i,
+                    new Vector3(ax, 3.25f, az - sgn * 0.06f),
+                    new Vector3(2.9f, 0.35f, 0.22f), tile, false);
+            }
+        }
+
+        // --- Подводные платформы и ступени ---
+        // Низкие плиточные «острова» чуть выше воды по бокам прохода:
+        // в референсах дно не ровное, а с уступами и мелководьем.
+        // Без коллайдеров — геймплей и перенос тумбы не трогаем.
+        var plat = new[]
+        {
+            new Vector3(-11f, 0f, -9.5f), new Vector3(-2f, 0f, 9.5f),
+            new Vector3(5f, 0f, -9.5f), new Vector3(-14f, 0f, 9.5f),
         };
-        for (var i = 0; i < cols.Length; i++)
-            TiledColumn(p, "PoolColumn" + i, cols[i].x, cols[i].y, 1.7f, height, columnTex);
+        for (var i = 0; i < plat.Length; i++)
+        {
+            Greybox.BoxMat(p, "PoolPlatform" + i,
+                new Vector3(plat[i].x, 0.10f, plat[i].z),
+                new Vector3(6f, 0.36f, 2.6f), tile, false);
+            Greybox.BoxMat(p, "PoolPlatformStep" + i,
+                new Vector3(plat[i].x, 0.02f, plat[i].z + (plat[i].z > 0f ? -1.9f : 1.9f)),
+                new Vector3(6f, 0.20f, 1.2f), tile, false);
+        }
 
         // --- Тёмный проход к восточному выходу ---
         // Две плиточные перегородки и низкий потолок собирают «тоннель»,
@@ -426,6 +514,31 @@ public static class RoomDeco
             new Vector3(corridorStart + corridorLen * 0.5f, corridorH + 0.1f, 0f),
             new Vector3(corridorLen, 0.2f, 9.5f),
             Greybox.Mat(new Color(0.07f, 0.09f, 0.08f)), false);
+
+        // --- Световые фонари потолка и окна ---
+        // В референсах свет дневной, сверху и сбоку: яркие проёмы в потолке
+        // и высокие окна в стенах. Эмиссивные панели + точки света ниже.
+        var skyCol = backrooms ? new Color(0.92f, 1f, 0.82f) : new Color(0.85f, 1f, 0.98f);
+        var skyXs = new[] { -12f, -4f, 4f };
+        for (var i = 0; i < skyXs.Length; i++)
+        {
+            Greybox.Glow(p, "PoolSkylight" + i,
+                new Vector3(skyXs[i], height - 0.04f, 0f),
+                new Vector3(5.5f, 0.06f, 3.4f), skyCol, 2.6f);
+            Greybox.BoxMat(p, "PoolSkylightFrame" + i,
+                new Vector3(skyXs[i], height - 0.10f, 0f),
+                new Vector3(6.1f, 0.12f, 0.35f), tile, false);
+        }
+        for (var side = 0; side < 2; side++)
+        {
+            var sgn = side == 0 ? -1f : 1f;
+            for (var i = 0; i < skyXs.Length; i++)
+                Greybox.Glow(p, "PoolWindow" + side + "_" + i,
+                    new Vector3(skyXs[i] + 2f, 2.1f, sgn * (hz - 0.07f)),
+                    new Vector3(1.7f, 3.6f, 0.05f),
+                    backrooms ? new Color(1f, 0.94f, 0.72f) : new Color(0.92f, 1f, 0.96f),
+                    1.9f);
+        }
 
         // --- Тёплые полосы света на плитке ---
         // Источники света в комнатах гасит TuneRoomLights, поэтому «зайчики»
@@ -451,13 +564,13 @@ public static class RoomDeco
         // Тонкий слой с рябью и отражением: сквозь него читается плитка,
         // а колонны дают изломанные тени, как на референсе.
         var waterMat = backrooms
-            ? WaterMaterial(new Color(0.10f, 1.05f, 0.62f, 0.70f), new Color(0.02f, 0.18f, 0.12f))
-            : WaterMaterial(new Color(0.09f, 1.15f, 0.86f, 0.68f), new Color(0.02f, 0.22f, 0.16f));
+            ? WaterMaterial(new Color(0.10f, 1.02f, 0.66f, 0.62f), new Color(0.02f, 0.18f, 0.12f))
+            : WaterMaterial(new Color(0.08f, 1.10f, 0.88f, 0.60f), new Color(0.02f, 0.22f, 0.16f));
         // Вода — только визуал, без игровых эффектов: материал задаём сами
         // (WaterMaterial выше), компонент с собственным материалом сюда не
         // вешаем, иначе вода превращалась в чёрно-белые полосы.
-        Greybox.BoxMat(p, "PoolWater", new Vector3(0f, 0.05f, 0f),
-            new Vector3(hx * 2f - 0.2f, 0.05f, hz * 2f - 0.2f), waterMat, false);
+        Greybox.BoxMat(p, "PoolWater", new Vector3(0f, 0.09f, 0f),
+            new Vector3(hx * 2f - 0.2f, 0.18f, hz * 2f - 0.2f), waterMat, false);
 
         // --- Свет зала ---
         // Имена начинаются с PoolWarm — TuneRoomLights НЕ гасит такие источники
@@ -466,8 +579,9 @@ public static class RoomDeco
         for (var i = 0; i < 4; i++)
         {
             var lx = Mathf.Lerp(-hx + 4f, hx - 6f, i / 3f);
-            Greybox.PointLight(p, "PoolWarm" + i, new Vector3(lx, height * 0.62f, 0f),
-                new Color(1f, 0.86f, 0.62f), 2.4f, 26f, false, 0f, 0f);
+            Greybox.PointLight(p, "PoolWarm" + i, new Vector3(lx, height * 0.78f, 0f),
+                backrooms ? new Color(1f, 0.92f, 0.70f) : new Color(0.84f, 0.99f, 0.96f),
+                2.3f, 28f, false, 0f, 0f);
         }
         Greybox.PointLight(p, "PoolWarmGreenS", new Vector3(0f, 1.1f, -hz * 0.5f),
             new Color(0.38f, 1f, 0.72f), 1.2f, 20f, false, 0f, 0f);
@@ -530,9 +644,10 @@ public static class RoomDeco
         m.color = tint;
         if (m.HasProperty("_WaveScale")) m.SetFloat("_WaveScale", 1.6f);
         if (m.HasProperty("_WaveSpeed")) m.SetFloat("_WaveSpeed", 0.16f);
-        if (m.HasProperty("_WaveStrength")) m.SetFloat("_WaveStrength", 0.07f);
-        if (m.HasProperty("_Specular")) m.SetFloat("_Specular", 0.06f);
-        if (m.HasProperty("_ReflectionStrength")) m.SetFloat("_ReflectionStrength", 0.12f);
+        if (m.HasProperty("_WaveStrength")) m.SetFloat("_WaveStrength", 0.13f);
+        if (m.HasProperty("_Specular")) m.SetFloat("_Specular", 0.42f);
+        if (m.HasProperty("_ReflectionStrength")) m.SetFloat("_ReflectionStrength", 0.52f);
+        if (m.HasProperty("_FresnelPower")) m.SetFloat("_FresnelPower", 2.4f);
         if (m.HasProperty("_EmissionColor")) m.SetColor("_EmissionColor", emission);
         return m;
     }
