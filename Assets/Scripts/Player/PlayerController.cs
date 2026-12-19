@@ -171,10 +171,14 @@ public class PlayerController : MonoBehaviour
         fll.color = new Color(1f, 0.93f, 0.78f);
         // Широкий внешний конус и узкое ядро: центр пятна яркий, а к краям
         // свет плавно рассеивается в темноту, без резкой границы луча.
-        fll.intensity = 0.55f;
+        // innerSpotAngle намеренно малый: чем уже ядро полной яркости, тем
+        // шире зона спада между ядром и краем конуса — пятно на стене
+        // затухает градиентом, а не обрывается кольцом. Внешний угол шире,
+        // чтобы край луча уходил в темноту постепенно.
+        fll.intensity = 0.62f;
         fll.range = 26f;
-        fll.spotAngle = 86f;
-        fll.innerSpotAngle = 30f;
+        fll.spotAngle = 96f;
+        fll.innerSpotAngle = 18f;
         fll.shadows = LightShadows.Hard;
         fll.shadowStrength = 0.85f;
         fll.shadowResolution = UnityEngine.Rendering.LightShadowResolution.Medium;
