@@ -26,7 +26,7 @@ public static class BuildScript
     {
         Directory.CreateDirectory(AndroidDir);
         PlayerSettings.productName = "Beyond Rooms";
-        PlayerSettings.SetApplicationIdentifier(BuildTargetGroup.Android, "com.example.beyondrooms");
+        PlayerSettings.SetApplicationIdentifier(BuildTargetGroup.Android, "com.kaktys.beyondrooms");
         PlayerSettings.Android.minSdkVersion = AndroidSdkVersions.AndroidApiLevel26;
 
         // Только альбомная ориентация. По умолчанию Unity пишет в манифест
