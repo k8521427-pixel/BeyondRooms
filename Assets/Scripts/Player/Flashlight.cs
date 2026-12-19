@@ -12,8 +12,12 @@ public class Flashlight : MonoBehaviour
     /// Расстояние, на котором фонарик считается «у стены».
     public float NearDistance = 5.5f;
 
-    /// Во сколько раз гасим свет вплотную к поверхности (0.22 = до 22%).
+    /// Во сколько раз гасим свет вплотную к поверхности (0.12 = до 12%).
     public float NearScale = 0.12f;
+
+    /// Слои, которые считаются «стеной» для приглушения. По умолчанию все;
+    /// сюда стоит исключить слой несомых предметов, если он есть.
+    public LayerMask WallMask = ~0;
 
     private Light _l;
     private float _base;
@@ -22,9 +26,21 @@ public class Flashlight : MonoBehaviour
     private void Awake()
     {
         _l = GetComponent<Light>();
-        if (_l == null) { enabled = false; return; }
+        if (_l == null) enabled = false;
+    }
+
+    private void Start()
+    {
+        if (_l == null) return;
         _base = _l.intensity;
         _cur = _base;
+    }
+
+    /// Пересинхронизировать базовую яркость после перенастройки света
+    /// в рантайме, иначе Update вернёт значение из Start.
+    public void SyncBase(float intensity)
+    {
+        _base = intensity;
     }
 
     private void Update()
@@ -34,7 +50,7 @@ public class Flashlight : MonoBehaviour
         var dist = NearDistance;
         RaycastHit hit;
         if (Physics.Raycast(transform.position, transform.forward, out hit,
-                NearDistance, ~0, QueryTriggerInteraction.Ignore))
+                NearDistance, WallMask, QueryTriggerInteraction.Ignore))
             dist = Mathf.Max(0.05f, hit.distance);
 
         var t = Mathf.Clamp01(dist / NearDistance);

@@ -453,9 +453,9 @@ public static class RoomDeco
         var waterMat = backrooms
             ? WaterMaterial(new Color(0.10f, 1.05f, 0.62f, 0.70f), new Color(0.02f, 0.18f, 0.12f))
             : WaterMaterial(new Color(0.09f, 1.15f, 0.86f, 0.68f), new Color(0.02f, 0.22f, 0.16f));
-        // LiquidZone НЕ добавляем: в его Awake он подменяет материал своим
-        // тёмным дефолтом (specular 0.35 / рябь 0.22), и вода превращалась
-        // в чёрно-белые полосы. Заражение в игре нигде не используется.
+        // Вода — только визуал, без игровых эффектов: материал задаём сами
+        // (WaterMaterial выше), компонент с собственным материалом сюда не
+        // вешаем, иначе вода превращалась в чёрно-белые полосы.
         Greybox.BoxMat(p, "PoolWater", new Vector3(0f, 0.05f, 0f),
             new Vector3(hx * 2f - 0.2f, 0.05f, hz * 2f - 0.2f), waterMat, false);
 

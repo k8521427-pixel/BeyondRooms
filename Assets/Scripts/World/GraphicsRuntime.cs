@@ -47,7 +47,7 @@ public static class GraphicsRuntime
     private const int DefaultPixelLevel = 4;
 
     /// Текущий уровень пикселизации (индекс в PixelLevelNames).
-    public static int PixelLevel { get; private set; }
+    public static int PixelLevel { get; private set; } = DefaultPixelLevel;
 
     /// Телефон или планшет: там клетка фильтра мельче, иначе экран теряет
     /// детали, которых и так немного.

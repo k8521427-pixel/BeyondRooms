@@ -34,7 +34,10 @@ public class FlickerLight : MonoBehaviour
         _base = intensity;
         _color = color;
         if (_l == null) _l = GetComponent<Light>();
-        if (_l != null && Amount <= 0.001f)
+        // Применяем всегда: при Amount > 0 следующий Update пересчитает
+        // яркость от _base, а при выключении мерцания после SyncBase
+        // свет не останется на просевшей яркости.
+        if (_l != null)
         {
             _l.intensity = _base;
             _l.color = _color;
@@ -50,8 +53,10 @@ public class FlickerLight : MonoBehaviour
         // n в [0..1]; на просадке яркость падает до base*(1-Amount).
         var n = Mathf.PerlinNoise(_seed, Time.time * Speed);
         var dip = 1f - n;                       // 0 — ровно, 1 — максимальная просадка
-        _l.intensity = _base * (1f - Amount * dip);
+        var amount = Mathf.Clamp01(Amount);
+        var warm = Mathf.Clamp(WarmShift, 0f, 0.45f);
+        _l.intensity = _base * (1f - amount * dip);
         // На просадке свет «уходит в тепло»: красного чуть больше, синего меньше.
-        _l.color = _color * new Color(1f + WarmShift * 0.5f * dip, 1f - WarmShift * dip, 1f - WarmShift * 2.2f * dip);
+        _l.color = _color * new Color(1f + warm * 0.5f * dip, 1f - warm * dip, 1f - warm * 2.2f * dip);
     }
 }

@@ -319,13 +319,27 @@ public static class Greybox
     /// быть светлым куском: это даёт контраст и читаемость источника.
     public static Material Emissive(Color c, float intensity)
     {
+        // Кэш по цвету и интенсивности — как Mat/Textured: одинаковые панели
+        // делят один материал и батчатся, а не плодят материал на объект.
+        // ВНИМАНИЕ: материал общий на всех с тем же ключом, мутировать его
+        // после получения нельзя (изменится у всех панелей сразу).
+        var key = "E|" + c.r.ToString("F3") + "_" + c.g.ToString("F3") + "_"
+                  + c.b.ToString("F3") + "_" + c.a.ToString("F3")
+                  + "|" + intensity.ToString("F3");
+
+        Material cached;
+        if (_cache.TryGetValue(key, out cached) && cached != null) return cached;
+
         var m = new Material(StdShader());
         Ps2Defaults(m);
         m.color = c;
-        m.SetFloat("_Specular", 0f);
+        if (m.HasProperty("_Specular")) m.SetFloat("_Specular", 0f);
         m.EnableKeyword("_EMISSION");
         m.globalIlluminationFlags = MaterialGlobalIlluminationFlags.RealtimeEmissive;
-        m.SetColor("_EmissionColor", c * intensity);
+        if (m.HasProperty("_EmissionColor")) m.SetColor("_EmissionColor", c * intensity);
+        m.enableInstancing = true;
+
+        _cache[key] = m;
         return m;
     }
 
@@ -438,7 +452,12 @@ public static class Greybox
         go.transform.localPosition = center;
         go.transform.localScale = size;
         var r = go.GetComponent<MeshRenderer>();
-        if (r != null) r.sharedMaterial = Emissive(c, intensity);
+        if (r != null)
+        {
+            r.sharedMaterial = Emissive(c, intensity);
+            r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            r.receiveShadows = false;
+        }
         var col = go.GetComponent<Collider>();
         if (col != null) Object.Destroy(col);
         return go;

@@ -22,9 +22,6 @@ public class GameBootstrap : MonoBehaviour
     public Phase State = Phase.Intro;
     public PlayerController Player;
 
-    /// Здоровье игрока (добавляется на лету, если его ещё не было).
-    private PlayerHealth _health;
-
     /// Игрок сейчас в бэкрумсе?
     public bool InBackrooms = true;
 
@@ -32,8 +29,6 @@ public class GameBootstrap : MonoBehaviour
 
     /// Сколько секунд после входа в комнату держать задание на экране.
     private const float ObjectiveSeconds = 8f;
-    /// Длительность затемнения после смерти до возрождения.
-    private const float DeathFade = 1.4f;
     /// Пауза, в течение которой трещина не срабатывает повторно (с).
     /// Без неё игрок остаётся стоять у той же точки и следующим нажатием
     /// сразу уходит обратно — переход читался бы как «мигание».
@@ -87,6 +82,18 @@ public class GameBootstrap : MonoBehaviour
     /// true — это вступление первой комнаты (с заголовком и автопереносом в
     /// реальность). Для последующих комнат «осмотр» короткий, без текста.
     private bool _introFirst;
+
+    /// Мобильное управление игрока: нужно, чтобы в интро показать кнопку
+    /// «Пропустить» не только на телефоне, но и когда мобильный интерфейс
+    /// включён вручную клавишей Y (MobileInput.ForceShow).
+    private MobileInput _mobileInput;
+
+    /// Когда вернуть движение после пропуска интро пробелом. Пауза нужна,
+    /// чтобы то же нажатие пробела не сработало как прыжок в том же кадре:
+    /// порядок Update у GameBootstrap и PlayerController не гарантирован.
+    /// 0 — отложенного включения нет.
+    private float _moveEnableAt;
+
     private string _toast = "";
     private float _toastUntil;
 
@@ -99,8 +106,6 @@ public class GameBootstrap : MonoBehaviour
     private float _objectiveUntil;
     /// До какого времени показывать подсказку по управлению.
     private float _hintUntil;
-    /// Момент смерти — отсчёт затемнения перед возрождением.
-    private float _deathAt;
     private bool _winSound;
     /// До какого времени трещина «не отвечает» (см. CrackLockSeconds).
     private float _crackLockUntil;
@@ -109,13 +114,6 @@ public class GameBootstrap : MonoBehaviour
     /// Момент старта забега: Time.time растёт с загрузкой сцены, поэтому
     /// затраченное время = Time.time - _runStart.
     private float _runStart;
-    /// Сколько урона всего получено (по падению HP, а не по числу попаданий:
-    /// так видно, сколько здоровья реально «съели»).
-    private float _damageTaken;
-    /// Сколько раз игрок терял сознание.
-    private int _deaths;
-    /// Предыдущее значение HP: нужно, чтобы посчитать разницу при уроне.
-    private float _lastHp;
     /// Время финального забега (0 — ещё не финишировали).
     private float _runTime;
 
@@ -166,18 +164,13 @@ public class GameBootstrap : MonoBehaviour
         var go = new GameObject("Player");
         Player = go.AddComponent<PlayerController>();
         go.AddComponent<PlayerInteractor>();
-        _health = go.AddComponent<PlayerHealth>();
-        _health.OnDied = BeginDeath;
-        // Статистика забега: считаем полученный урон по падению HP.
-        _health.Changed += OnHealthChanged;
-        _lastHp = _health.Hp;
+
         _runStart = Time.time;
         Progress.StartRun();
-        // Заражение — отдельная сюжетная шкала и не заменяет здоровье.
-        go.AddComponent<InfectionSystem>();
+
         // MobileInput нужен и на ПК: клавиша Y включает мобильный интерфейс
         // для теста. На реальном телефоне он активен сразу.
-        go.AddComponent<MobileInput>();
+        _mobileInput = go.AddComponent<MobileInput>();
         // Инвентарь и постройка доски молотком.
         go.AddComponent<BuildTool>();
         ApplyStageSpawn();
@@ -464,10 +457,19 @@ public class GameBootstrap : MonoBehaviour
         QualitySettings.shadowProjection = ShadowProjection.StableFit;
         QualitySettings.shadowNearPlaneOffset = 3f;
 
+        // Лимит попиксельных источников задаём на ВСЕХ платформах, а не только
+        // на мобильных: иначе на ПК он наследуется из пресета качества, и при
+        // низком значении лампы комнаты (центральная, угловые, PoolWarm,
+        // фонарик) частично становятся вершинными — свет «рвётся» по объектам.
+        QualitySettings.pixelLightCount = 8;
+
         if (!Application.isMobilePlatform)
         {
             QualitySettings.shadowResolution = ShadowResolution.Medium;
-            QualitySettings.shadowDistance = 25f;
+
+            // Как и на мобильных: тень должна перекрывать всю комнату 40×40
+            // (половина диагонали — 28 м), иначе видна граница обрыва теней.
+            QualitySettings.shadowDistance = 45f;
             // На ПК включаем MSAA: рёбра геометрии (стены, коробки, колонны)
             // без него «лестничные». Камера это разрешает (allowMSAA = true).
             QualitySettings.antiAliasing = 4;
@@ -906,12 +908,16 @@ public class GameBootstrap : MonoBehaviour
                 // остаётся тёмная верхняя половина — ровно та «кривая» картина,
                 // где свет как будто обрезан по середине стены.
                 lights[i].type = LightType.Spot;
+                lights[i].enabled = true;
                 lights[i].transform.rotation = Quaternion.Euler(90f, 0f, 0f);
+
                 // Узкий конус вниз: лампа даёт пятно на полу, а не заливает
                 // белым стену, к которой игрок подошёл сразу после загрузки.
                 // Свет стен по-прежнему дают тёмный ambient и фонарик.
+                // Внутренний угол меньше внешнего: край пятна гаснет плавно,
+                // а не обрывается жёстким кругом на полу.
                 lights[i].spotAngle = 110f;
-                lights[i].innerSpotAngle = 110f;
+                lights[i].innerSpotAngle = 70f;
                 lights[i].shadows = LightShadows.Hard;
                 // Тени почти чёрные: именно они дают «страшный» объём.
                 lights[i].shadowStrength = 0.92f;
@@ -942,6 +948,22 @@ public class GameBootstrap : MonoBehaviour
                     : new Color(0.80f, 0.90f, 1f);     // холодный «больничный» свет
                 lights[i].intensity = basePower * RoomBuilder.SpotShare * 0.55f;
             }
+            else if (n == "Lamp_SW" || n == "Lamp_SE" || n == "Lamp_NW" || n == "Lamp_NE")
+            {
+                // Угловые лампы больших комнат: без них зал освещён одним
+                // центральным пятном, а углы тонут в темноте («свет не
+                // доходит»). Светят слабо и без теней — только чтобы углы
+                // читались; дальность ограничена, чтобы не заливать стены
+                // до белого (затухание в Unity зависит от range).
+                lights[i].type = LightType.Point;
+                lights[i].enabled = true;
+                lights[i].shadows = LightShadows.None;
+                lights[i].color = backrooms
+                    ? new Color(1f, 0.86f, 0.52f)
+                    : new Color(0.80f, 0.90f, 1f);
+                lights[i].range = Mathf.Min(range, 30f);
+                lights[i].intensity = basePower * 0.45f;
+            }
             else if (n.StartsWith("PoolWarm"))
             {
                 // Water Hall: несколько тёплых прожекторов дают те самые
@@ -953,10 +975,11 @@ public class GameBootstrap : MonoBehaviour
             }
             else
             {
-                // ВСЕ остальные источники комнаты выключаем: точечный свет на
-                // большой стене рисует круглое пятно, а на плоскости оно
-                // читается концентрическими кругами. Единый свет — прожектор
-                // лампы + глобальный ambient, поэтому у комнат нет «разнобоя».
+                // Остальные источники комнаты (Fill, ExitLamp, Lamp_Omni и т.п.)
+                // выключаем: точечный свет на большой стене рисует круглое
+                // пятно, а на плоскости оно читается концентрическими кругами.
+                // Единый свет — прожектор лампы, угловые лампы больших комнат
+                // и глобальный ambient, поэтому у комнат нет «разнобоя».
                 lights[i].enabled = false;
             }
 
@@ -992,18 +1015,10 @@ public class GameBootstrap : MonoBehaviour
                 continue;
             }
 
-            if (!mobile) continue;
-
-            // Дальность всегда перекрывает комнату целиком.
-            // Яркость Lamp уже задана выше для всех платформ.
-            if (n.StartsWith("Lamp_S") || n.StartsWith("Lamp_N"))
-            {
-                lights[i].range = range;
-                lights[i].intensity = basePower * 0.8f;
-            }
             // Смещения тени уже заданы в блоке Lamp выше (разные для ПК и
             // телефона). Здесь их НЕ трогаем: иначе мобильное значение 0.6
-            // затирало бы 1.2 и «акан» возвращался.
+            // затирало бы 1.2 и «акан» возвращался. Угловые лампы настроены
+            // выше одинаково для всех платформ.
         }
 
         // Стены освещает отдельный omni-источник в точке лампы.
@@ -1156,14 +1171,6 @@ public class GameBootstrap : MonoBehaviour
         var st = Cur;
         if (st == null) return;
 
-        // Смерть: ждём, пока доиграет затемнение, и только потом возвращаем
-        // игрока в начало комнаты — иначе камера прыгает посреди вспышки урона.
-        if (_health != null && _health.Dead)
-        {
-            if (Time.time - _deathAt >= DeathFade) Respawn();
-            return;
-        }
-
         // Копии всегда повторяют положение блоков реальной комнаты (в т. ч.
         // по высоте — это нужно, когда блоки ставят друг на друга).
         for (var i = 0; i < st.Blocks.Length; i++)
@@ -1180,18 +1187,26 @@ public class GameBootstrap : MonoBehaviour
 
         if (State == Phase.Intro)
         {
-            _intro -= Time.deltaTime;
-            if (_intro <= 0f)
+            // Пропуск осмотра пробелом. Движение во время интро выключено,
+            // поэтому конфликта с прыжком нет; само нажатие прыжком не станет
+            // из-за отложенного включения движения в FinishIntro. На паузе
+            // не пропускаем: таймер интро там тоже стоит (deltaTime = 0).
+            if (!PauseMenuController.IsPaused && Input.GetKeyDown(KeyCode.Space))
             {
-                // После осмотра переносим в реальную комнату во всех уровнях.
-                SwitchTo(false);
-                State = Phase.Play;
-                ShowObjective();
-                Player.MoveEnabled = true;  // осмотр кончился — управление вернулось
-                Player.Capture(true);
-                Toast(st.Name + " — реальная комната. Возьми блок [E] и поставь [ЛКМ].");
+                FinishIntro(true);
+                return;
             }
+
+            _intro -= Time.deltaTime;
+            if (_intro <= 0f) FinishIntro(false);
             return;
+        }
+
+        // Отложенное включение движения после пропуска интро (см. FinishIntro).
+        if (_moveEnableAt > 0f && Time.time >= _moveEnableAt)
+        {
+            _moveEnableAt = 0f;
+            if (State == Phase.Play && Player != null) Player.MoveEnabled = true;
         }
 
         // Игрок дошагал до конца тамбура за проёмом — стадия пройдена.
@@ -1208,6 +1223,40 @@ public class GameBootstrap : MonoBehaviour
             if (st.ExitEast ? px > st.AdvanceX : px < st.AdvanceX)
                 AdvanceStage();
         }
+    }
+
+    /// Завершение осмотра комнаты — общее для истечения таймера, пробела и
+    /// экранной кнопки «Пропустить»: после осмотра переносим в реальную
+    /// комнату во всех уровнях и возвращаем управление.
+    private void FinishIntro(bool skipped)
+    {
+        if (State != Phase.Intro) return;
+
+        _intro = 0f;
+
+        var st = Cur;
+
+        SwitchTo(false);
+        State = Phase.Play;
+        ShowObjective();
+
+        if (skipped)
+        {
+            // Движение вернём через короткую паузу (см. _moveEnableAt), чтобы
+            // нажатие пробела, пропустившее интро, не сработало как прыжок.
+            Player.MoveEnabled = false;
+            _moveEnableAt = Time.time + 0.25f;
+        }
+        else
+        {
+            _moveEnableAt = 0f;
+            Player.MoveEnabled = true;  // осмотр кончился — управление вернулось
+        }
+
+        Player.Capture(true);
+
+        if (st != null)
+            Toast(st.Name + " — реальная комната. Возьми блок [E] и поставь [ЛКМ].");
     }
 
     // --- Стадии ------------------------------------------------------------
@@ -1447,28 +1496,6 @@ public class GameBootstrap : MonoBehaviour
 
     // --- Сообщения ---------------------------------------------------------
 
-    /// Смерть: возвращаем игрока в начало текущей комнаты и восстанавливаем HP.
-    /// Блоки при этом не сбрасываются — сдвиг небольшой, иначе пришлось бы
-    /// заново проходить всю расстановку.
-    private void Respawn()
-    {
-        var st = Cur;
-        if (st == null) return;
-
-        // Ставим у дальнего конца коридора (или комнаты) лицом к выходу.
-        var lay = RoomBuilder.LayoutFor(StageIndex);
-        Vector3 p;
-        float yaw;
-        SpawnOf(lay, out p, out yaw);
-        Player.Teleport(p, yaw);
-        _health.Revive();
-        State = Phase.Play;
-        Player.Unfreeze();
-        Player.Capture(true);
-        ShowObjective();
-        Toast("Ты потерял(а) сознание. Возвращаем в начало комнаты.");
-    }
-
     /// Точка спавна комнаты: у авторских уровней она задана в макете, у
     /// обычных — считается автоматически.
     private static void SpawnOf(RoomBuilder.Layout lay, out Vector3 pos, out float yaw)
@@ -1504,24 +1531,6 @@ public class GameBootstrap : MonoBehaviour
         if (StageIndex == 0) _hintUntil = Time.time + ObjectiveSeconds + 6f;
     }
 
-    /// Смерть: останавливаем игрока и запускаем затемнение. Возрождение
-    /// произойдёт из Update, когда затемнение доиграет — иначе камера
-    /// телепортируется прямо посреди вспышки урона.
-    private void BeginDeath()
-    {
-        _deathAt = Time.time;
-        _deaths++;
-        Player.Freeze();
-    }
-
-    /// Считает полученный урон по падению HP. Лечение (возрождение) даёт рост
-    /// HP и в статистику не попадает.
-    private void OnHealthChanged(float hp, float max)
-    {
-        if (hp < _lastHp) _damageTaken += _lastHp - hp;
-        _lastHp = hp;
-    }
-
     public void Toast(string text)
     {
         Toast(text, 4f);
@@ -1550,7 +1559,6 @@ public class GameBootstrap : MonoBehaviour
         var st = Cur;
         if (st == null) return;
 
-        DrawHearts();
         DrawCrosshair();
         DrawAreaLabel();
         DrawObjective();
@@ -1558,7 +1566,6 @@ public class GameBootstrap : MonoBehaviour
         DrawCrackHint();
 
         if (State == Phase.End) DrawWin();
-        if (_health != null && _health.Dead) DrawDeath();
     }
 
     /// Подсказка у трещины: когда игрок подошёл, показываем, куда она ведёт.
@@ -1613,6 +1620,28 @@ public class GameBootstrap : MonoBehaviour
         GUI.color = new Color(0.96f, 0.91f, 0.62f, 0.7f);
         GUI.DrawTexture(new Rect(x, y, w * p, 3f), Texture2D.whiteTexture);
         GUI.color = prev;
+
+        // Пропуск осмотра: на телефоне (и при включённом клавишей Y мобильном
+        // интерфейсе) — экранная кнопка, на ПК — подсказка про пробел.
+        // Кнопка внизу по центру: не перекрывает заголовок и полосу ожидания.
+        var mobileUi = Application.isMobilePlatform
+            || (_mobileInput != null && _mobileInput.ForceShow);
+
+        if (mobileUi)
+        {
+            var bw = 220f * U;
+            var bh = 56f * U;
+            if (GUI.Button(new Rect((Screen.width - bw) * 0.5f, Screen.height * 0.78f, bw, bh),
+                    "Пропустить"))
+                FinishIntro(true);
+        }
+        else
+        {
+            var s = GuiStyles.Label(17, TextAnchor.MiddleCenter);
+            s.normal.textColor = new Color(0.8f, 0.8f, 0.84f, 0.75f);
+            GUI.Label(new Rect(0f, Screen.height * 0.78f, Screen.width, 28f * U),
+                "Пробел — пропустить", s);
+        }
     }
 
     /// Тихая подпись мира сверху: где мы и какая это комната по счёту.
@@ -1685,16 +1714,6 @@ public class GameBootstrap : MonoBehaviour
         GUI.Label(new Rect(0f, Screen.height - 92f * U, Screen.width, 28f * U), _toast, s);
     }
 
-    /// Затемнение после смерти: сначала темнеет, потом игрок приходит в себя
-    /// в начале комнаты. Мгновенное возрождение выглядело как рывок камеры.
-    private void DrawDeath()
-    {
-        var t = Mathf.Clamp01((Time.time - _deathAt) / DeathFade);
-        Fill(new Color(0f, 0f, 0f, 0.3f + 0.6f * t));
-        Banner(new Rect(0f, Screen.height * 0.4f, Screen.width, Screen.height * 0.12f),
-            "ТЫ ПОТЕРЯЛ СОЗНАНИЕ", 0.06f, new Color(0.85f, 0.22f, 0.19f, t));
-    }
-
     /// Финал: затемнение и итог.
     private void DrawWin()
     {
@@ -1714,8 +1733,6 @@ public class GameBootstrap : MonoBehaviour
         var isRecord = best <= 0f || _runTime <= best + 0.01f;
         var stats =
             "Время: " + Progress.FormatTime(_runTime) + (isRecord ? "   (рекорд)" : "") + "\n" +
-            "Получено урона: " + Mathf.RoundToInt(_damageTaken) + "\n" +
-            "Потерял сознание: " + _deaths + "\n" +
             "Лучшее время: " + Progress.FormatTime(best);
 
         var s = GuiStyles.Label(Mathf.RoundToInt(Screen.height * 0.026f), TextAnchor.UpperCenter, FontStyle.Normal, true);
@@ -1761,67 +1778,6 @@ public class GameBootstrap : MonoBehaviour
         GUI.color = c;
         GUI.DrawTexture(new Rect(0f, 0f, Screen.width, Screen.height), Texture2D.whiteTexture);
         GUI.color = prev;
-    }
-
-    /// Здоровье — три сердца в левом верхнем углу.
-    ///
-    /// Раньше это была полоска в левом нижнем углу с подписью «HP 100 / 100».
-    /// Сердца читаются быстрее: видно не число, а «сколько осталось жизней».
-    /// Каждое сердце отвечает за треть MaxHp, поэтому 100 HP — это 3 сердца,
-    /// 80 — два полных и одно на 40%, 20 — половина одного.
-    ///
-    /// Угол выбран слева сверху: по центру сверху идёт подпись мира и задание,
-    /// справа — счётчик FPS.
-    private void DrawHearts()
-    {
-        var hp = _health != null ? _health : _health = Player != null ? Player.GetComponent<PlayerHealth>() : null;
-        if (hp == null) return;
-
-        var size = Mathf.RoundToInt(Mathf.Clamp(Screen.height * 0.030f * U, 20f * U, 36f * U));
-        var gap = Mathf.RoundToInt(size * 0.22f);
-
-        // Сердца — НАД инвентарём, по центру его ряда. Инвентарь стоит внизу,
-        // поэтому «под ним» означало бы за краем экрана; здоровье читается
-        // прямо над предметами.
-        var slots = BuildTool.SlotsBounds();
-        var totalW = size * 3 + gap * 2;
-        var x0 = Mathf.RoundToInt(slots.center.x - totalW * 0.5f);
-        var y = Mathf.RoundToInt(slots.y - size * 1.25f);
-
-        var frac = hp.MaxHp > 0f ? Mathf.Clamp01(hp.Hp / hp.MaxHp) : 0f;
-
-        var prev = GUI.color;
-        // На последней трети сердца пульсируют — так видно, что дела плохи.
-        var pulse = frac <= 0.34f ? 0.55f + 0.45f * Mathf.Abs(Mathf.Sin(Time.time * 6f)) : 1f;
-        GUI.color = new Color(1f, 1f, 1f, pulse);
-
-        var full = UISprites.HeartTexture(true);
-        var empty = UISprites.HeartTexture(false);
-
-        for (var i = 0; i < 3; i++)
-        {
-            var r = new Rect(x0 + i * (size + gap), y, size, size);
-
-            // Пустая форма всегда на месте: видно, сколько сердец всего.
-            GUI.DrawTexture(r, empty);
-
-            // Заполнение этого сердца: 0..1. Треть с индексом i «полна»,
-            // пока HP покрывает её диапазон.
-            var fill = Mathf.Clamp01(frac * 3f - i);
-            if (fill <= 0.001f) continue;
-
-            // Обрезаем не геометрию, а UV: рисуем левую часть текстуры в
-            // левую часть прямоугольника. Так заливка растёт слева направо.
-            GUI.DrawTextureWithTexCoords(
-                new Rect(r.x, r.y, r.width * fill, r.height),
-                full, new Rect(0f, 0f, fill, 1f));
-        }
-
-        GUI.color = prev;
-
-        if (hp.Dead)
-            Banner(new Rect(0f, Screen.height * 0.4f, Screen.width, Screen.height * 0.12f),
-                "ВЫ ПОГИБЛИ", 0.07f, new Color(1f, 0.3f, 0.25f));
     }
 
     /// Прицел по центру экрана — маленький крестик.
@@ -1965,20 +1921,17 @@ public class GameBootstrap : MonoBehaviour
 
         // --- Раскладка HUD ---
         // Слоты полупрозрачные, по пикселям их положение не проверить надёжно,
-        // поэтому проверяем числами: ряд по центру снизу, сердца над ним,
-        // октагоны сгенерированы.
+        // поэтому проверяем числами: ряд по центру снизу, октагоны сгенерированы.
         var sb = BuildTool.SlotsBounds();
         var centered = Mathf.Abs(sb.center.x - Screen.width * 0.5f) < 2f;
         var atBottom = sb.yMax <= Screen.height && sb.y > Screen.height * 0.75f;
-        var heartY = sb.y - Mathf.RoundToInt(Mathf.Clamp(Screen.height * 0.030f, 20f, 36f)) * 1.25f;
-        var heartsAbove = heartY > 0f && heartY < sb.y;
         var octa = UISprites.Octagon() != null;
 
         Debug.Log(string.Format(
-            "UI LAYOUT: slots=({0:F0},{1:F0},{2:F0}x{3:F0}) centered={4} bottom={5} heartsAbove={6} octagon={7}",
-            sb.x, sb.y, sb.width, sb.height, centered, atBottom, heartsAbove, octa));
+            "UI LAYOUT: slots=({0:F0},{1:F0},{2:F0}x{3:F0}) centered={4} bottom={5} octagon={6}",
+            sb.x, sb.y, sb.width, sb.height, centered, atBottom, octa));
 
-        ok = ok && centered && atBottom && heartsAbove && octa;
+        ok = ok && centered && atBottom && octa;
 
         // --- Мобильные кнопки: тап против удержания ---
         // Проверяем прямо на устройстве ввода, синтетическими нажатиями:
