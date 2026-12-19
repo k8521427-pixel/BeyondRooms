@@ -524,7 +524,7 @@ public static class RoomDeco
         {
             Greybox.Glow(p, "PoolSkylight" + i,
                 new Vector3(skyXs[i], height - 0.04f, 0f),
-                new Vector3(5.5f, 0.06f, 3.4f), skyCol, 0.6f);
+                new Vector3(5.5f, 0.06f, 3.4f), skyCol, 0.18f);
             Greybox.BoxMat(p, "PoolSkylightFrame" + i,
                 new Vector3(skyXs[i], height - 0.10f, 0f),
                 new Vector3(6.1f, 0.12f, 0.35f), tile, false);
@@ -537,7 +537,7 @@ public static class RoomDeco
                     new Vector3(skyXs[i] + 2f, 2.1f, sgn * (hz - 0.07f)),
                     new Vector3(1.7f, 3.6f, 0.05f),
                     backrooms ? new Color(1f, 0.94f, 0.72f) : new Color(0.92f, 1f, 0.96f),
-                    0.45f);
+                    0.13f);
         }
 
         // --- Тёплые полосы света на плитке ---
@@ -550,22 +550,22 @@ public static class RoomDeco
             var warm = new Color(1f, 0.86f, 0.58f);
             Greybox.Glow(p, "WarmPatchS" + i,
                 new Vector3(wx, height * 0.56f, -hz + 0.1f),
-                new Vector3(3.2f, 1.2f, 0.04f), warm, 0.4f);
+                new Vector3(3.2f, 1.2f, 0.04f), warm, 0.12f);
             Greybox.Glow(p, "WarmPatchN" + i,
                 new Vector3(wx, height * 0.56f, hz - 0.1f),
-                new Vector3(3.2f, 1.2f, 0.04f), warm, 0.4f);
+                new Vector3(3.2f, 1.2f, 0.04f), warm, 0.12f);
         }
         // И полосы внутри тоннеля — они ведут взгляд к выходу.
         Greybox.Glow(p, "WarmPatchTunnel",
             new Vector3(hx - 1.2f, height * 0.5f, 0f),
-            new Vector3(0.04f, 1.4f, 3.2f), new Color(1f, 0.82f, 0.5f), 0.55f);
+            new Vector3(0.04f, 1.4f, 3.2f), new Color(1f, 0.82f, 0.5f), 0.3f);
 
         // --- Вода на ВСЁМ полу ---
         // Тонкий слой с рябью и отражением: сквозь него читается плитка,
         // а колонны дают изломанные тени, как на референсе.
         var waterMat = backrooms
-            ? WaterMaterial(new Color(0.10f, 1.02f, 0.66f, 0.62f), new Color(0.02f, 0.18f, 0.12f))
-            : WaterMaterial(new Color(0.08f, 1.10f, 0.88f, 0.60f), new Color(0.02f, 0.22f, 0.16f));
+            ? WaterMaterial(new Color(0.025f, 0.26f, 0.17f, 0.62f), new Color(0.005f, 0.045f, 0.03f))
+            : WaterMaterial(new Color(0.02f, 0.28f, 0.22f, 0.60f), new Color(0.005f, 0.055f, 0.04f));
         // Вода — только визуал, без игровых эффектов: материал задаём сами
         // (WaterMaterial выше), компонент с собственным материалом сюда не
         // вешаем, иначе вода превращалась в чёрно-белые полосы.
@@ -645,8 +645,8 @@ public static class RoomDeco
         if (m.HasProperty("_WaveScale")) m.SetFloat("_WaveScale", 1.6f);
         if (m.HasProperty("_WaveSpeed")) m.SetFloat("_WaveSpeed", 0.16f);
         if (m.HasProperty("_WaveStrength")) m.SetFloat("_WaveStrength", 0.13f);
-        if (m.HasProperty("_Specular")) m.SetFloat("_Specular", 0.42f);
-        if (m.HasProperty("_ReflectionStrength")) m.SetFloat("_ReflectionStrength", 0.52f);
+        if (m.HasProperty("_Specular")) m.SetFloat("_Specular", 0.1f);
+        if (m.HasProperty("_ReflectionStrength")) m.SetFloat("_ReflectionStrength", 0.12f);
         if (m.HasProperty("_FresnelPower")) m.SetFloat("_FresnelPower", 2.4f);
         if (m.HasProperty("_EmissionColor")) m.SetColor("_EmissionColor", emission);
         return m;

@@ -869,7 +869,7 @@ public class GameBootstrap : MonoBehaviour
         // Бассейн (комнаты *_10): свет слабее, иначе плитка и колонны
         // в центре кадра выбиваются до белого. Другие уровни не трогаем.
         var poolRoom = room.name.EndsWith("_10");
-        if (poolRoom) basePower *= 0.25f;
+        if (poolRoom) basePower *= 0.07f;
 
         // Комнаты 5–10 собирались в редакторе, где угловые лампы уже есть.
         // Если комната старше — достраиваем: иначе огромная комната остаётся
@@ -978,7 +978,7 @@ public class GameBootstrap : MonoBehaviour
                 lights[i].range = Mathf.Max(lights[i].range, 26f);
                 // Точки бассейна приглушаем: суммарно с ambient они
                 // пересвечивали центр зала.
-                lights[i].intensity *= 0.2f;
+                lights[i].intensity *= 0.05f;
             }
             else
             {
@@ -1290,12 +1290,12 @@ public class GameBootstrap : MonoBehaviour
         {
             // Приглушено по просьбе: центр кадра пересвечивался до белого.
             RenderSettings.ambientLight = backrooms
-                ? new Color(0.085f, 0.12f, 0.09f)
-                : new Color(0.095f, 0.13f, 0.125f);
+                ? new Color(0.021f, 0.03f, 0.023f)
+                : new Color(0.024f, 0.033f, 0.031f);
             RenderSettings.fogColor = backrooms
-                ? new Color(0.12f, 0.18f, 0.14f)
-                : new Color(0.14f, 0.21f, 0.20f);
-            RenderSettings.fogDensity = 0.011f;
+                ? new Color(0.03f, 0.045f, 0.035f)
+                : new Color(0.035f, 0.05f, 0.05f);
+            RenderSettings.fogDensity = 0.02f;
         }
         for (var i = 0; i < Stages.Length; i++)
         {
