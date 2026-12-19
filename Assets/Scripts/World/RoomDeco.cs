@@ -524,7 +524,7 @@ public static class RoomDeco
         {
             Greybox.Glow(p, "PoolSkylight" + i,
                 new Vector3(skyXs[i], height - 0.04f, 0f),
-                new Vector3(5.5f, 0.06f, 3.4f), skyCol, 1.2f);
+                new Vector3(5.5f, 0.06f, 3.4f), skyCol, 0.6f);
             Greybox.BoxMat(p, "PoolSkylightFrame" + i,
                 new Vector3(skyXs[i], height - 0.10f, 0f),
                 new Vector3(6.1f, 0.12f, 0.35f), tile, false);
@@ -537,7 +537,7 @@ public static class RoomDeco
                     new Vector3(skyXs[i] + 2f, 2.1f, sgn * (hz - 0.07f)),
                     new Vector3(1.7f, 3.6f, 0.05f),
                     backrooms ? new Color(1f, 0.94f, 0.72f) : new Color(0.92f, 1f, 0.96f),
-                    0.9f);
+                    0.45f);
         }
 
         // --- Тёплые полосы света на плитке ---
@@ -550,15 +550,15 @@ public static class RoomDeco
             var warm = new Color(1f, 0.86f, 0.58f);
             Greybox.Glow(p, "WarmPatchS" + i,
                 new Vector3(wx, height * 0.56f, -hz + 0.1f),
-                new Vector3(3.2f, 1.2f, 0.04f), warm, 0.8f);
+                new Vector3(3.2f, 1.2f, 0.04f), warm, 0.4f);
             Greybox.Glow(p, "WarmPatchN" + i,
                 new Vector3(wx, height * 0.56f, hz - 0.1f),
-                new Vector3(3.2f, 1.2f, 0.04f), warm, 0.8f);
+                new Vector3(3.2f, 1.2f, 0.04f), warm, 0.4f);
         }
         // И полосы внутри тоннеля — они ведут взгляд к выходу.
         Greybox.Glow(p, "WarmPatchTunnel",
             new Vector3(hx - 1.2f, height * 0.5f, 0f),
-            new Vector3(0.04f, 1.4f, 3.2f), new Color(1f, 0.82f, 0.5f), 1.1f);
+            new Vector3(0.04f, 1.4f, 3.2f), new Color(1f, 0.82f, 0.5f), 0.55f);
 
         // --- Вода на ВСЁМ полу ---
         // Тонкий слой с рябью и отражением: сквозь него читается плитка,
