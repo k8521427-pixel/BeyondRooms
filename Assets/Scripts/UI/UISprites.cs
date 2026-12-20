@@ -155,15 +155,18 @@ public static class UISprites
         return _knob;
     }
 
-    /// Галочка для тумблера.
+    /// Галочка для тумблера. Спрайт всегда БЕЛЫЙ, цвет задаёт Image.color:
+    /// раньше цвет запекался тёмным (0.1), а в настройках фон чекбокса тоже
+    /// тёмный и Image.color светлый — умножение давало тёмную галочку на
+    /// тёмном фоне, то есть невидимую. Параметр c оставлен для совместимости.
     public static Sprite Check(Color c)
     {
         if (_check != null) return _check;
         const int n = 32;
         var t = NewTex(n, n);
         Fill(t, new Color(0f, 0f, 0f, 0f));
-        DrawLine(t, 5, 16, 13, 7, 3, c);
-        DrawLine(t, 13, 7, 26, 25, 3, c);
+        DrawLine(t, 5, 16, 13, 7, 3, Color.white);
+        DrawLine(t, 13, 7, 26, 25, 3, Color.white);
         t.Apply();
         _check = ToSprite(t);
         return _check;

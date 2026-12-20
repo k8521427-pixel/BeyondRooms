@@ -448,7 +448,7 @@ public class PauseMenuController : MonoBehaviour
         r.background = UISprites.Solid(new Color(0.80f, 0.80f, 0.80f));
         r.inputField = UISprites.Solid(new Color(0.95f, 0.95f, 0.95f));
         r.knob = UISprites.Knob(new Color(0.93f, 0.93f, 0.93f));
-        r.checkmark = UISprites.Check(new Color(0.10f, 0.10f, 0.10f));
+        r.checkmark = UISprites.Check(Color.white); // цвет — через Image.color
         r.dropdown = UISprites.Arrow(new Color(0.15f, 0.15f, 0.15f));
         r.mask = UISprites.Solid(Color.white);
         return r;

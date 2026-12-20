@@ -10,7 +10,9 @@ public class GraphicsSettingsManager : MonoBehaviour
     private const string KeyQuality = "gfx_quality";
     private const string KeyResIndex = "gfx_res_index";
     private const string KeyFullscreen = "gfx_fullscreen";
-    private const string KeyVSync = "gfx_vsync";
+    // v2: старый ключ сбрасываем — раньше VSync по умолчанию был включён
+    // пресетом качества и резал FPS до частоты монитора (60).
+    private const string KeyVSync = "gfx_vsync_v2";
     private const string KeyDraw = "gfx_draw";
     private const string KeyShadows = "gfx_shadows";
     private const string KeyAA = "gfx_aa";
@@ -86,6 +88,7 @@ public class GraphicsSettingsManager : MonoBehaviour
         GameBootstrap.ApplyMobileGraphics();
         // После смены уровня переприменяем и то, что не входит в пресет.
         QualitySettings.vSyncCount = VSync ? 1 : 0;
+        ApplyFrameRateCap();
         QualitySettings.shadows = (ShadowQuality)ShadowsIndex;
         QualitySettings.antiAliasing = AntiAliasing;
         ApplyDrawDistance();
@@ -150,9 +153,9 @@ public class GraphicsSettingsManager : MonoBehaviour
     /// ставить -1, иначе FPS упирается в 60.
     private void ApplyFrameRateCap()
     {
-        Application.targetFrameRate = (!VSync && !Application.isMobilePlatform)
-            ? -1
-            : (Application.isMobilePlatform ? 60 : -1);
+        // ПК: -1 всегда (при включённом VSync потолок задаёт монитор,
+        // при выключенном ограничения нет). Телефон: 60 ради батареи.
+        Application.targetFrameRate = Application.isMobilePlatform ? 60 : -1;
     }
 
     public void SetDrawDistance(float value)
@@ -229,7 +232,7 @@ public class GraphicsSettingsManager : MonoBehaviour
         QualityIndex = PlayerPrefs.GetInt(KeyQuality, QualitySettings.GetQualityLevel());
         ResolutionIndex = PlayerPrefs.GetInt(KeyResIndex, IndexOfCurrentResolution());
         Fullscreen = PlayerPrefs.GetInt(KeyFullscreen, Screen.fullScreen ? 1 : 0) == 1;
-        VSync = PlayerPrefs.GetInt(KeyVSync, QualitySettings.vSyncCount > 0 ? 1 : 0) == 1;
+        VSync = PlayerPrefs.GetInt(KeyVSync, 0) == 1; // по умолчанию выкл: без лимита FPS
         DrawDistance = PlayerPrefs.GetFloat(KeyDraw, DefaultDrawDistance);
         ShadowsIndex = PlayerPrefs.GetInt(KeyShadows, (int)QualitySettings.shadows);
         AntiAliasing = PlayerPrefs.GetInt(KeyAA, QualitySettings.antiAliasing);
