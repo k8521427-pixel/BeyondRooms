@@ -37,6 +37,12 @@ public class BoardCarrier : MonoBehaviour
         // этом сталкиваются как обычно — иначе конструкция пролезет сквозь стену.
         _playerCc = cam != null ? cam.GetComponentInParent<CharacterController>() : null;
         IgnoreForPlayer(GetComponentsInChildren<Collider>(true));
+
+        // Как и тумба в руках: коллайдеры несомой конструкции — триггеры,
+        // иначе на неё можно встать и «лететь» за камерой (CharacterController
+        // не слушает IgnoreCollision, а луч проверки земли видит доски).
+        SetCarriedTrigger(true);
+        Cabinet.NotePickup();
     }
 
     /// Отключить столкновения указанных коллайдеров с игроком.
@@ -85,7 +91,10 @@ public class BoardCarrier : MonoBehaviour
         for (var i = 0; i < boards.Length; i++)
             if (boards[i] != null) boards[i].OnStructureReleased();
 
+        SetCarriedTrigger(false);
         RestorePlayerCollision();
+        // Задержка перед следующим взятием, как у тумб.
+        Cabinet.NotePickup();
 
         if (_rb != null)
         {
@@ -97,6 +106,13 @@ public class BoardCarrier : MonoBehaviour
         }
 
         Destroy(this);
+    }
+
+    private void SetCarriedTrigger(bool on)
+    {
+        var cols = GetComponentsInChildren<Collider>(true);
+        for (var i = 0; i < cols.Length; i++)
+            if (cols[i] != null) cols[i].isTrigger = on;
     }
 
     private void OnDestroy()

@@ -25,6 +25,7 @@ public class BuildTool : MonoBehaviour
     private bool _building;            // включён ли режим постройки
     private bool _pointA;              // ждём первую точку (true) или вторую
     private Vector3 _a;
+    private Collider _aCol;            // поверхность, по которой ставили точку 1
     private float _hintUntil;
 
     /// Модель молотка «в руке» — висит справа перед камерой, пока выбран
@@ -459,15 +460,20 @@ public class BuildTool : MonoBehaviour
         var ray = cam.ViewportPointToRay(new Vector3(0.5f, 0.5f, 0f));
 
         Vector3 p;
+        Collider pCol = null;
         RaycastHit hit;
         if (!Physics.Raycast(ray, out hit, 40f, ~0, QueryTriggerInteraction.Ignore))
             p = ray.origin + ray.direction * 6f;
         else
+        {
             p = hit.point;
+            pCol = hit.collider;
+        }
 
         if (_pointA)
         {
             _a = p;
+            _aCol = pCol;
             _pointA = false;
             ShowMarker(p);
             ShowHint("Точка 1 поставлена. Наведись и " + PointAction + ".", 4f);
@@ -475,10 +481,14 @@ public class BuildTool : MonoBehaviour
         else
         {
             var bPos = p;
+
+            // Доска сквозь стену не ставится: точка 1 сохраняется, игрок
+            // просто выбирает другую вторую точку, доска не тратится.
+            if (!SpawnBoard(b, _a, _aCol, bPos, pCol)) return;
+
             _pointA = true;
             ClearMarker();
 
-            SpawnBoard(b, _a, bPos);
             if (_planks <= 0)
             {
                 CancelBuild();
@@ -557,26 +567,40 @@ public class BuildTool : MonoBehaviour
         return Quaternion.LookRotation(Vector3.Cross(axis, yDir), yDir);
     }
 
-    private static void SpawnBoard(GameBootstrap b, Vector3 a, Vector3 bPos)
+    private static bool SpawnBoard(GameBootstrap b, Vector3 a, Collider aCol,
+        Vector3 bPos, Collider bCol)
     {
         var delta = bPos - a;
         var len = delta.magnitude;
         if (len < 0.4f || len > 14f)
         {
             if (GameBootstrap.I != null) GameBootstrap.I.Toast("Слишком близко или далеко.", 2f);
-            return;
+            return false;
         }
 
         Transform parent = null;
         var cur = b.Cur;
         if (cur != null) parent = b.InBackrooms ? cur.Back : cur.Real;
         if (parent == null && b.Player != null) parent = b.Player.transform;
-        if (parent == null) return;
+        if (parent == null) return false;
 
         // Длина доски совпадает с линией между точками, поэтому наклон ровно
         // такой, как игрок провёл пальцем.
         var pos = (a + bPos) * 0.5f;
         var rot = BoardRotation(delta.normalized, pos, b);
+
+        // Доска не должна проходить сквозь стены и мебель. Точки ставятся по
+        // поверхностям, поэтому торцы законно упираются в стену/пол, а вот
+        // середина доски внутри стены — баг (раньше так строили сквозь
+        // перегородки). Проверяем саму доску до создания; при отказе доска
+        // не тратится и точка 1 остаётся (см. PlacePoint).
+        if (BoardPassesThroughWall(a, aCol, bPos, bCol, rot))
+        {
+            if (GameBootstrap.I != null)
+                GameBootstrap.I.Toast("Доска проходит сквозь стену — выбери другую точку.", 2.5f);
+            if (Sfx.I != null) Sfx.I.Deny();
+            return false;
+        }
 
         // Точки ставятся по поверхности, и торец доски оказывался ровно в
         // плоскости пола/стены — оставалась видимая щель, а опора не
@@ -651,6 +675,61 @@ public class BuildTool : MonoBehaviour
         _planks = Mathf.Max(0, _planks - 1);
 
         if (Sfx.I != null) Sfx.I.Place();
+        return true;
+    }
+
+    private static readonly Collider[] _wallProbe = new Collider[16];
+
+    /// Проходит ли будущая доска a→bPos сквозь стену/мебель серединой.
+    ///
+    /// Идём вдоль оси доски тремя линиями (центр и края по ширине), чуть
+    /// приподнявшись над её «лицом» (локальный Y): лежащая на полу доска
+    /// тогда не цепляет пол, а доска сквозь стену всё равно оказывается
+    /// внутри стены. Участки у торцов не проверяем — там доска законно
+    /// упирается в поверхность, по которой ставили точку. Другие доски,
+    /// тумбы и игрок препятствием не считаются: на них доска может лежать.
+    private static bool BoardPassesThroughWall(Vector3 a, Collider aCol,
+        Vector3 bPos, Collider bCol, Quaternion rot)
+    {
+        var delta = bPos - a;
+        var len = delta.magnitude;
+        if (len < 0.01f) return false;
+        var axis = delta / len;
+        var face = rot * Vector3.up;        // нормаль широкой стороны
+        var side = rot * Vector3.forward;   // поперёк ширины доски
+
+        // Торцы: доска утапливается в поверхность на BoardEmbed, плюс запас
+        // на толщину стены, в которую целились точкой.
+        var skip = Mathf.Min(0.3f, len * 0.3f);
+        var from = skip;
+        var to = len - skip;
+        if (to <= from) return false;
+
+        for (var d = from; d <= to; d += 0.08f)
+        {
+            var center = a + axis * d + face * 0.07f;
+            for (var s = -1; s <= 1; s++)
+            {
+                var p = center + side * (s * 0.22f);
+                var n = Physics.OverlapSphereNonAlloc(p, 0.045f, _wallProbe,
+                    ~0, QueryTriggerInteraction.Ignore);
+                for (var i = 0; i < n; i++)
+                {
+                    var other = _wallProbe[i];
+                    if (other == null || other.isTrigger) continue;
+                    // Поверхности самих точек не в счёт: доска законно
+                    // упирается в них торцами и может лежать вдоль стены,
+                    // по которой ставили обе точки.
+                    if (other == aCol || other == bCol) continue;
+                    if (other.GetComponentInParent<Board>() != null) continue;
+                    if (other.GetComponentInParent<Cabinet>() != null) continue;
+                    if (other.GetComponentInParent<PlayerController>() != null) continue;
+                    if (other.gameObject.name == "BuildPointMarker") continue;
+                    return true;
+                }
+            }
+        }
+        return false;
     }
 
     /// Материал доски. Текстуры wood_* (пользовательские, из wood_table_4k)

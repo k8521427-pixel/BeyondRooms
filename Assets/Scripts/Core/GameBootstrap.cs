@@ -121,6 +121,10 @@ public class GameBootstrap : MonoBehaviour
     {
         I = this;
 
+        // Android-ядро: сбросить настройки графики старых схем до всего
+        // остального, чтобы сломанные значения не применились на старте.
+        AndroidCore.SanitizeSavedGraphics();
+
         // Звук: берём готовые файлы (CC0), при их отсутствии — процедурные.
         Sfx.Ensure();
         if (Sfx.I != null) Sfx.I.OnCarpet = InBackrooms;
@@ -193,9 +197,12 @@ public class GameBootstrap : MonoBehaviour
         // Меню паузы + настройки графики. Строят свой Canvas (Sort Order 100),
         // поэтому не конфликтуют с игровым IMGUI.
         var ui = new GameObject("PauseUI");
-        ui.AddComponent<GraphicsSettingsManager>();
-        ui.AddComponent<SettingsUI>();
-        ui.AddComponent<PauseMenuController>();
+        // Изоляция шагов (Android-ядро): падение настроек не должно уносить
+        // титульное меню. PauseMenuController сам добавит недостающие
+        // компоненты, если какой-то шаг упал.
+        AndroidCore.SafeAddComponent<GraphicsSettingsManager>(ui);
+        AndroidCore.SafeAddComponent<SettingsUI>(ui);
+        AndroidCore.SafeAddComponent<PauseMenuController>(ui);
 
         if (HasArg("-selftest")) StartCoroutine(SelfTest());
         if (HasArg("-uicheck")) StartCoroutine(UiCheck());

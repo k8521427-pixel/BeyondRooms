@@ -86,8 +86,14 @@ public class PlayerInteractor : MonoBehaviour
                     // в инвентарь, откуда его применяют для постройки доски.
                     if (aimed.IsTool)
                     {
-                        BuildTool.I.TakeHammer(aimed);
-                        if (Sfx.I != null) Sfx.I.Pickup();
+                        // Та же задержка между взятиями, что и у тумб.
+                        if (Cabinet.PickupOnCooldown) { /* рано */ }
+                        else
+                        {
+                            BuildTool.I.TakeHammer(aimed);
+                            Cabinet.NotePickup();
+                            if (Sfx.I != null) Sfx.I.Pickup();
+                        }
                     }
                     else
                     {
@@ -96,9 +102,14 @@ public class PlayerInteractor : MonoBehaviour
                 }
                 else
                 {
-                    // Доска или целая постройка: берём, только если она стоит.
+                    // Доска или целая постройка: берём, только если она стоит
+                    // и задержка между взятиями прошла.
                     var board = _aimBoard;
-                    if (board == null || !Board.TryPickUp(board, b.Player))
+                    if (Cabinet.PickupOnCooldown)
+                    {
+                        // Рано: молча ждём, звук отказа тут только раздражает.
+                    }
+                    else if (board == null || !Board.TryPickUp(board, b.Player))
                     {
                         if (Sfx.I != null) Sfx.I.Deny();
                     }

@@ -25,4 +25,15 @@
   </assembly>
   <assembly fullname="UnityEngine.UI" preserve="all"/>
   <assembly fullname="UnityEngine.UIModule" preserve="all"/>
+  <!-- Android-ядро: типы, создаваемые только из кода. IL2CPP stripping
+       вырезал Application.SetLogCallbackDefined и Awake падал до меню. -->
+  <assembly fullname="UnityEngine.CoreModule">
+    <type fullname="UnityEngine.Application" preserve="all"/>
+    <type fullname="UnityEngine.Canvas" preserve="all"/>
+  </assembly>
+  <assembly fullname="UnityEngine.AudioModule" preserve="all"/>
+  <assembly fullname="UnityEngine.AnimationModule" preserve="all"/>
+  <assembly fullname="UnityEngine.IMGUIModule" preserve="all"/>
+  <assembly fullname="UnityEngine.InputLegacyModule" preserve="all"/>
+  <assembly fullname="UnityEngine.TextRenderingModule" preserve="all"/>
 </linker>

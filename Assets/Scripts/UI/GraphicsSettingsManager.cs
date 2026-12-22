@@ -34,6 +34,9 @@ public class GraphicsSettingsManager : MonoBehaviour
 
     private void Awake()
     {
+        // Android-ядро: сначала сбросить настройки старых схем (могли остаться
+        // от сломанных сборок), только потом читать значения.
+        AndroidCore.SanitizeSavedGraphics();
         BuildResolutionList();
         // Постобработка живёт отдельно от пресетов качества, поэтому её
         // состояние поднимаем до применения настроек.
@@ -81,7 +84,7 @@ public class GraphicsSettingsManager : MonoBehaviour
     {
         index = Mathf.Clamp(index, 0, QualitySettings.names.Length - 1);
         QualityIndex = index;
-        QualitySettings.SetQualityLevel(index, true);
+        QualitySettings.SetQualityLevel(index, !AndroidCore.IsAndroid);
         // SetQualityLevel перезаписывает pixelLightCount, качество текстур и
         // тени значениями пресета — на телефоне это ломало свет. Возвращаем
         // мобильные значения обратно.
@@ -111,6 +114,9 @@ public class GraphicsSettingsManager : MonoBehaviour
     /// сдвинуть мышью. Поэтому размер подрезается под экран с запасом на рамку.
     private static void ApplyResolution(int width, int height, bool fullscreen)
     {
+        // На телефоне разрешение задаёт система; SetResolution на старте —
+        // одна из причин серого экрана. На Android это полный no-op.
+        if (AndroidCore.IsAndroid) return;
         if (!fullscreen && !Application.isMobilePlatform)
         {
             var maxW = Mathf.Max(800, Screen.currentResolution.width - 80);
@@ -186,6 +192,8 @@ public class GraphicsSettingsManager : MonoBehaviour
         // чтобы не ловить сильную рябь на мелкой плитке.
         var bias = Mathf.Lerp(0.5f, -1.5f, t);
 
+        // На телефоне не перебираем все текстуры: дорого и опасно на старте.
+        if (AndroidCore.IsAndroid) return;
         var textures = Resources.FindObjectsOfTypeAll<Texture2D>();
         for (var i = 0; i < textures.Length; i++)
         {
@@ -237,8 +245,14 @@ public class GraphicsSettingsManager : MonoBehaviour
         ShadowsIndex = PlayerPrefs.GetInt(KeyShadows, (int)QualitySettings.shadows);
         AntiAliasing = PlayerPrefs.GetInt(KeyAA, QualitySettings.antiAliasing);
 
-        // Применяем загруженное к движку.
-        QualitySettings.SetQualityLevel(Mathf.Clamp(QualityIndex, 0, QualitySettings.names.Length - 1), true);
+        // Применяем загруженное к движку. На Android — отложенно, после меню
+        // (см. AndroidCore): графика в Awake ломала старт на телефоне.
+        AndroidCore.ApplyGraphicsAfterMenu(this, ApplyLoadedToEngine);
+    }
+
+    private void ApplyLoadedToEngine()
+    {
+        QualitySettings.SetQualityLevel(Mathf.Clamp(QualityIndex, 0, QualitySettings.names.Length - 1), !AndroidCore.IsAndroid);
         GameBootstrap.ApplyMobileGraphics();
         QualitySettings.vSyncCount = VSync ? 1 : 0;
         ApplyFrameRateCap();

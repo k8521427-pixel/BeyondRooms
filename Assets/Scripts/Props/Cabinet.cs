@@ -57,6 +57,26 @@ public class Cabinet : MonoBehaviour
     private Transform _visual;
     private float _grabAt;                // время взятия: гасим «эхо» того же клика
 
+    /// Задержка между взятием предметов (с). При обычной игре незаметна,
+    /// но ломает связку «выбросил — тут же снова взял», на которой игрок
+    /// улетал на тумбе: повторный подъём возможен только спустя это время
+    /// после отпускания/броска (и после взятия инструмента/доски).
+    public const float PickupCooldown = 0.45f;
+
+    /// Момент (Time.time), раньше которого брать предметы нельзя.
+    public static float PickupCooldownUntil;
+
+    public static bool PickupOnCooldown
+    {
+        get { return Time.time < PickupCooldownUntil; }
+    }
+
+    /// Отметить взятие предмета: следующее взятие — через PickupCooldown.
+    public static void NotePickup()
+    {
+        PickupCooldownUntil = Time.time + PickupCooldown;
+    }
+
     private static Color Hex(string hex)
     {
         Color c;
@@ -418,6 +438,7 @@ public class Cabinet : MonoBehaviour
     public bool CanPickup(PlayerController player)
     {
         if (Carried) return false;
+        if (PickupOnCooldown) return false;
         var cam = player != null ? player.Cam : null;
         if (cam == null) return false;
 
@@ -448,7 +469,17 @@ public class Cabinet : MonoBehaviour
     {
         if (!CanPickup(player)) return false;
 
+        // Стоя на тумбе, взять её нельзя: иначе она поднималась к камере
+        // вместе с игроком и он «летал» на ней, просто глядя вверх.
+        if (PlayerStandingOn(player))
+        {
+            if (GameBootstrap.I != null)
+                GameBootstrap.I.Toast("Сойди с тумбы, чтобы взять её.", 2f);
+            return false;
+        }
+
         Carried = true;
+        NotePickup();
         _grabAt = Time.time;
         _hold = player.Cam.transform;
         _playerCc = player.GetComponent<CharacterController>();
@@ -467,6 +498,15 @@ public class Cabinet : MonoBehaviour
         // В руках блок не должен толкать/блокировать самого игрока, но со
         // стенами и прочими предметами сталкивается как обычно.
         SetPlayerCollision(false);
+
+        // Пока блок в руках, его коллайдеры — триггеры. CharacterController
+        // НЕ слушает Physics.IgnoreCollision, поэтому раньше на несомую
+        // тумбу можно было запрыгнуть/встать, проверка земли лучом считала
+        // её полом, и взгляд вверх поднимал тумбу вместе с игроком — полёт.
+        // Триггер не держит игрока и не виден лучам (QueryTriggerInteraction
+        // .Ignore), а от стен блок по-прежнему отталкивают AvoidObstacle и
+        // Depenetrate — они считают геометрию сами.
+        SetCarriedTrigger(true);
         return true;
     }
 
@@ -496,7 +536,13 @@ public class Cabinet : MonoBehaviour
         Carried = false;
         HasBeenPlaced = true;
         _holdInit = false;
+        // Снова обычный твёрдый предмет — на него можно встать и поставить
+        // другой блок, как раньше.
+        SetCarriedTrigger(false);
         SetPlayerCollision(true);
+        // Задержка перед следующим взятием: «выбросил — сразу взял» больше
+        // не работает, при обычной игре пауза не чувствуется.
+        NotePickup();
         // Возвращаем тело в физику: дальше оно падает, стоит и может быть
         // поставлено как обычный предмет.
         _rb.isKinematic = false;
@@ -651,6 +697,30 @@ public class Cabinet : MonoBehaviour
         return false;
     }
 
+    /// Включить/выключить триггерность коллайдеров на время переноски
+    /// (см. TryPickup: иначе на несомой тумбе можно стоять и летать).
+    private void SetCarriedTrigger(bool on)
+    {
+        if (_cols == null) return;
+        for (var i = 0; i < _cols.Length; i++)
+            if (_cols[i] != null) _cols[i].isTrigger = on;
+    }
+
+    /// Стоит ли игрок ногами на этом предмете (или вплотную над ним).
+    private bool PlayerStandingOn(PlayerController player)
+    {
+        if (player == null) return false;
+        var bc = GetComponent<BoxCollider>();
+        if (bc == null) return false;
+        var b = bc.bounds;
+        var feet = player.transform.position;
+        // Ноги на уровне верха тумбы (с запасом на шаг/прыжок вплотную)
+        // и в её footprint, расширенном на радиус капсулы.
+        if (feet.y < b.max.y - 0.35f || feet.y > b.max.y + 0.6f) return false;
+        return feet.x > b.min.x - 0.3f && feet.x < b.max.x + 0.3f
+            && feet.z > b.min.z - 0.3f && feet.z < b.max.z + 0.3f;
+    }
+
     private void SetPlayerCollision(bool on)
     {
         if (_playerCc == null || _cols == null) return;
@@ -670,6 +740,7 @@ public class Cabinet : MonoBehaviour
     {
         Carried = false;
         HasBeenPlaced = true;
+        SetCarriedTrigger(false);
         transform.SetParent(roomRoot, true);
         transform.position = new Vector3(pos.x, Height * 0.5f, pos.z);
         transform.rotation = Quaternion.identity;
