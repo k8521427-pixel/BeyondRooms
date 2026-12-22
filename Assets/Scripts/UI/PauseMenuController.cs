@@ -70,6 +70,14 @@ public class PauseMenuController : MonoBehaviour
     private GameObject _mobileAdminButton;
     private RectTransform _titleBg;          // фон титульника (кен-бёрнс)
     private float _kbPhase;                  // фаза анимации фона
+    // Мобильный титульник-«электрощиток»: сама панель и кнопка «Начать игру»,
+    // которая при нажатии сдвигается вправо, как переключатель активации.
+    private RectTransform _titleShield;
+    private RectTransform _startKnob;        // рычажок-тумблер на кнопке старта
+    private Image _startGlow;
+    private Image _crackGlow;
+    private Button[] _titleButtons;
+    private bool _titleAnimating;
     private SettingsUI _settings;
     /// Вывески выхода в мире скрыты, пока открыто меню: их зелёный текст
     /// просвечивал над панелью настроек и выглядел как «вылезающий» за экран.
@@ -661,6 +669,14 @@ public class PauseMenuController : MonoBehaviour
     private void FitScreens()
     {
         FitLeftContent(_titleContent, 48f, 28f);
+        // Щиток мобильного титульника ужимаем на узкой канве, чтобы открытая
+        // дверца не наезжала на трещину по центру.
+        if (_titleShield != null)
+        {
+            var ss = Mathf.Clamp(CanvasWidth() / 1431f, 0.76f, 1f);
+            ss = Mathf.Min(ss, Mathf.Clamp(CanvasHeight() / 660f, 0.76f, 1f));
+            _titleShield.localScale = new Vector3(ss, ss, 1f);
+        }
         FitLeftContent(_pauseContent, 48f, 28f);
         FitSettingsBox();
         FitAdminPanel();
@@ -911,6 +927,11 @@ return rt;
     /// слева, кнопки полупрозрачные.
     private void BuildTitlePanel()
     {
+        // На телефоне титульник — «электрощиток» по референсу пользователя:
+        // панель с кнопками слева, заголовок сверху, трещина по центру.
+        // ПК-версия меню не меняется.
+        if (MobileLayout()) { BuildTitlePanelMobile(); return; }
+
         _titlePanel = Dim(_canvas.transform, "TitlePanel");
 
         // Прозрачно, как в паузе: за титулом видно комнату. Раньше здесь
@@ -952,6 +973,328 @@ return rt;
         quit.onClick.AddListener(QuitGame);
 
         _titlePanel.SetActive(false);
+    }
+
+    /// Элемент с произвольной привязкой (anchor/pivot) — для мобильного
+    /// титульника, где щиток слева, заголовок сверху, трещина по центру.
+    private static RectTransform AnchorPlace(GameObject go, Transform parent,
+        Vector2 anchor, Vector2 pivot, Vector2 pos, Vector2 size)
+    {
+        go.transform.SetParent(parent, false);
+        var rt = go.GetComponent<RectTransform>();
+        rt.anchorMin = rt.anchorMax = anchor;
+        rt.pivot = pivot;
+        rt.anchoredPosition = pos;
+        rt.sizeDelta = size;
+        return rt;
+    }
+
+    private static Image DecorA(Transform parent, string name, Vector2 anchor,
+        Vector2 pivot, Vector2 pos, Vector2 size, Color color)
+    {
+        var go = new GameObject(name, typeof(RectTransform), typeof(Image));
+        var rt = AnchorPlace(go, parent, anchor, pivot, pos, size);
+        var img = go.GetComponent<Image>();
+        img.color = color;
+        img.raycastTarget = false;
+        return img;
+    }
+
+    /// Рамка из четырёх планок вокруг прямоугольника (центр + размер).
+    private static void Frame(Transform parent, string name, Vector2 center,
+        Vector2 size, float thick, Color color)
+    {
+        Decor(parent, name + "T", new Vector2(center.x, center.y + size.y * 0.5f - thick * 0.5f),
+            new Vector2(size.x, thick), color);
+        Decor(parent, name + "B", new Vector2(center.x, center.y - size.y * 0.5f + thick * 0.5f),
+            new Vector2(size.x, thick), color);
+        Decor(parent, name + "L", new Vector2(center.x - size.x * 0.5f + thick * 0.5f, center.y),
+            new Vector2(thick, size.y), color);
+        Decor(parent, name + "R", new Vector2(center.x + size.x * 0.5f - thick * 0.5f, center.y),
+            new Vector2(thick, size.y), color);
+    }
+
+    /// Мобильный титульный экран по референсу: электрощиток слева с крупными
+    /// кнопками «Начать игру» / «Настройки» / «Выйти», заголовок BEYOND ROOMS
+    /// сверху, светящаяся трещина в колонне по центру, комната бэкрумса фоном.
+    /// На кнопке старта — рычажок-тумблер: при нажатии пимпочка сдвигается
+    /// вправо по дорожке, как активация, и только потом начинается игра.
+    private void BuildTitlePanelMobile()
+    {
+        _titlePanel = Dim(_canvas.transform, "TitlePanel");
+        var dimImg = _titlePanel.GetComponent<Image>();
+        if (dimImg != null) dimImg.color = new Color(0.13f, 0.11f, 0.08f, 1f);
+        _titleBg = null;
+        var font = UIFont();
+        var root = _titlePanel.transform;
+        var mid = new Vector2(0.5f, 0.5f);
+
+        // --- Комната фоном: потолок, пол, стена с обоями справа, проём ---
+        DecorA(root, "Ceiling", new Vector2(0.5f, 1f), new Vector2(0.5f, 1f),
+            Vector2.zero, new Vector2(4000f, 96f), new Color(0.24f, 0.22f, 0.18f, 1f));
+        DecorA(root, "Floor", new Vector2(0.5f, 0f), new Vector2(0.5f, 0f),
+            Vector2.zero, new Vector2(4000f, 150f), new Color(0.21f, 0.16f, 0.10f, 1f));
+        DecorA(root, "FloorLine", new Vector2(0.5f, 0f), new Vector2(0.5f, 0f),
+            new Vector2(0f, 150f), new Vector2(4000f, 4f), new Color(0.38f, 0.32f, 0.20f, 0.8f));
+        // Люминесцентная лампа справа сверху.
+        DecorA(root, "LampGlow", new Vector2(1f, 1f), new Vector2(1f, 1f),
+            new Vector2(-110f, -16f), new Vector2(380f, 70f), new Color(0.95f, 0.97f, 0.90f, 0.16f));
+        DecorA(root, "Lamp", new Vector2(1f, 1f), new Vector2(1f, 1f),
+            new Vector2(-150f, -30f), new Vector2(300f, 34f), new Color(0.94f, 0.96f, 0.90f, 1f));
+        // Правая стена с обоями и вертикальными полосками.
+        DecorA(root, "RightWall", new Vector2(1f, 0.5f), new Vector2(1f, 0.5f),
+            Vector2.zero, new Vector2(310f, 4000f), new Color(0.44f, 0.40f, 0.25f, 0.65f));
+        for (var i = 0; i < 5; i++)
+            DecorA(root, "WallStripe" + i, new Vector2(1f, 0.5f), new Vector2(1f, 0.5f),
+                new Vector2(-40f - i * 62f, 0f), new Vector2(10f, 4000f),
+                new Color(0.36f, 0.32f, 0.19f, 0.55f));
+        // Тёмный проём в коридор и силуэт Гула вдали.
+        DecorA(root, "Doorway", new Vector2(1f, 0.5f), new Vector2(1f, 0.5f),
+            new Vector2(-345f, -30f), new Vector2(150f, 400f), new Color(0.06f, 0.055f, 0.045f, 1f));
+        DecorA(root, "DoorFrameT", new Vector2(1f, 0.5f), new Vector2(1f, 0.5f),
+            new Vector2(-345f, 172f), new Vector2(166f, 8f), new Color(0.55f, 0.50f, 0.36f, 0.9f));
+        DecorA(root, "GulSilhouette", new Vector2(1f, 0.5f), new Vector2(1f, 0.5f),
+            new Vector2(-375f, -70f), new Vector2(34f, 190f), new Color(0.02f, 0.02f, 0.02f, 0.92f));
+
+        // --- Колонна с трещиной по центру ---
+        var pillar = new GameObject("CrackPillar", typeof(RectTransform));
+        AnchorPlace(pillar, root, mid, mid, new Vector2(70f, 0f), new Vector2(110f, 4000f));
+        Decor(pillar.transform, "PillarBody", Vector2.zero, new Vector2(110f, 4000f),
+            new Color(0.50f, 0.44f, 0.28f, 1f));
+        Decor(pillar.transform, "PillarShadeL", new Vector2(-48f, 0f), new Vector2(14f, 4000f),
+            new Color(0.36f, 0.31f, 0.19f, 1f));
+        Decor(pillar.transform, "PillarShadeR", new Vector2(48f, 0f), new Vector2(14f, 4000f),
+            new Color(0.40f, 0.35f, 0.21f, 1f));
+        // Свечение и сама трещина: ломаная из наклонных сегментов.
+        _crackGlow = Decor(pillar.transform, "CrackGlow", Vector2.zero, new Vector2(72f, 360f),
+            new Color(0.20f, 0.55f, 1f, 0.30f));
+        var segY = new[] { 150f, 95f, 40f, -15f, -70f, -125f };
+        var segX = new[] { -6f, 7f, -4f, 8f, -7f, 4f };
+        var segR = new[] { 14f, -18f, 10f, -14f, 16f, -10f };
+        for (var i = 0; i < segY.Length; i++)
+        {
+            var seg = Decor(pillar.transform, "CrackSeg" + i,
+                new Vector2(segX[i], segY[i]), new Vector2(20f, 66f),
+                new Color(0.35f, 0.70f, 1f, 0.95f));
+            seg.rectTransform.localRotation = Quaternion.Euler(0f, 0f, segR[i]);
+            var core = Decor(pillar.transform, "CrackCore" + i,
+                new Vector2(segX[i], segY[i]), new Vector2(8f, 62f),
+                new Color(0.82f, 0.95f, 1f, 1f));
+            core.rectTransform.localRotation = Quaternion.Euler(0f, 0f, segR[i]);
+        }
+        // Сколы обоев над и под трещиной.
+        Decor(pillar.transform, "ChipTop", new Vector2(0f, 205f), new Vector2(56f, 40f),
+            new Color(0.62f, 0.56f, 0.40f, 1f));
+        Decor(pillar.transform, "ChipBottom", new Vector2(0f, -205f), new Vector2(56f, 40f),
+            new Color(0.62f, 0.56f, 0.40f, 1f));
+
+        // --- Заголовок сверху (тень + светящийся текст) ---
+        var shadow = Label(root, "BEYOND ROOMS", Vector2.zero, new Vector2(1150f, 96f), 74,
+            TextAnchor.MiddleCenter);
+        AnchorPlace(shadow.gameObject, root, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f),
+            new Vector2(84f, -92f), new Vector2(1150f, 96f));
+        shadow.fontStyle = FontStyle.Bold;
+        shadow.color = new Color(0.45f, 0.32f, 0.05f, 0.85f);
+        shadow.raycastTarget = false;
+        var title = Label(root, "BEYOND ROOMS", Vector2.zero, new Vector2(1150f, 96f), 74,
+            TextAnchor.MiddleCenter);
+        AnchorPlace(title.gameObject, root, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f),
+            new Vector2(80f, -88f), new Vector2(1150f, 96f));
+        title.fontStyle = FontStyle.Bold;
+        title.color = new Color(1f, 0.95f, 0.64f, 1f);
+        title.raycastTarget = false;
+
+        // --- Электрощиток слева ---
+        var shield = new GameObject("Shield", typeof(RectTransform));
+        _titleShield = AnchorPlace(shield, root, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f),
+            new Vector2(28f, -8f), new Vector2(570f, 550f));
+        var sh = shield.transform;
+
+        // Трубы/кабели сверху и снизу щитка.
+        Decor(sh, "PipeTop1", new Vector2(-238f, 320f), new Vector2(20f, 180f),
+            new Color(0.22f, 0.22f, 0.23f, 1f));
+        Decor(sh, "PipeTop2", new Vector2(-208f, 320f), new Vector2(14f, 180f),
+            new Color(0.30f, 0.30f, 0.31f, 1f));
+        Decor(sh, "PipeBottom1", new Vector2(-238f, -320f), new Vector2(20f, 180f),
+            new Color(0.22f, 0.22f, 0.23f, 1f));
+        Decor(sh, "PipeBottom2", new Vector2(-208f, -320f), new Vector2(14f, 180f),
+            new Color(0.30f, 0.30f, 0.31f, 1f));
+
+        // Корпус щитка и тёмная полость внутри.
+        Decor(sh, "ShieldBody", new Vector2(-78f, 0f), new Vector2(404f, 508f),
+            new Color(0.47f, 0.46f, 0.42f, 1f));
+        Frame(sh, "ShieldEdge", new Vector2(-78f, 0f), new Vector2(404f, 508f), 6f,
+            new Color(0.30f, 0.30f, 0.28f, 1f));
+        Decor(sh, "ShieldCavity", new Vector2(-78f, 0f), new Vector2(358f, 458f),
+            new Color(0.07f, 0.065f, 0.06f, 1f));
+
+        // Открытая дверца справа от корпуса, с ручкой и петлями.
+        Decor(sh, "ShieldDoor", new Vector2(218f, 0f), new Vector2(178f, 478f),
+            new Color(0.60f, 0.58f, 0.52f, 1f));
+        Frame(sh, "DoorEdge", new Vector2(218f, 0f), new Vector2(178f, 478f), 5f,
+            new Color(0.38f, 0.37f, 0.34f, 1f));
+        Decor(sh, "DoorInner", new Vector2(218f, 0f), new Vector2(140f, 430f),
+            new Color(0.54f, 0.52f, 0.47f, 1f));
+        Decor(sh, "DoorHandle", new Vector2(282f, 0f), new Vector2(16f, 64f),
+            new Color(0.25f, 0.25f, 0.26f, 1f));
+        Decor(sh, "HingeTop", new Vector2(126f, 170f), new Vector2(14f, 54f),
+            new Color(0.28f, 0.28f, 0.29f, 1f));
+        Decor(sh, "HingeBottom", new Vector2(126f, -170f), new Vector2(14f, 54f),
+            new Color(0.28f, 0.28f, 0.29f, 1f));
+
+        // Знак «молния» жёлтым ромбом в углу корпуса.
+        var warn = Decor(sh, "Warning", new Vector2(-248f, 212f), new Vector2(42f, 42f),
+            new Color(0.95f, 0.78f, 0.12f, 1f));
+        warn.rectTransform.localRotation = Quaternion.Euler(0f, 0f, 45f);
+        var bang = Label(sh, "!", new Vector2(-248f, 212f), new Vector2(42f, 42f), 34,
+            TextAnchor.MiddleCenter);
+        bang.color = new Color(0.10f, 0.09f, 0.05f, 1f);
+        bang.fontStyle = FontStyle.Bold;
+        bang.raycastTarget = false;
+
+        // Винты по углам корпуса.
+        var screw = new Color(0.24f, 0.24f, 0.25f, 1f);
+        Decor(sh, "Screw1", new Vector2(-262f, 238f), new Vector2(14f, 14f), screw);
+        Decor(sh, "Screw2", new Vector2(106f, 238f), new Vector2(14f, 14f), screw);
+        Decor(sh, "Screw3", new Vector2(-262f, -238f), new Vector2(14f, 14f), screw);
+        Decor(sh, "Screw4", new Vector2(106f, -238f), new Vector2(14f, 14f), screw);
+
+        // --- Крупные кнопки внутри щитка ---
+        _startGlow = Decor(sh, "StartGlow", new Vector2(-78f, 148f), new Vector2(352f, 126f),
+            new Color(1f, 0.70f, 0.12f, 0.22f));
+
+        var start = ShieldButton(sh, "StartButton", "Начать игру", 148f,
+            new Color(0.15f, 0.11f, 0.03f, 1f), new Color(1f, 0.72f, 0.14f, 1f),
+            new Color(1f, 0.84f, 0.38f, 1f), font);
+        var set = ShieldButton(sh, "TitleSettingsButton", "Настройки", 0f,
+            new Color(0.10f, 0.10f, 0.11f, 1f), new Color(0.55f, 0.57f, 0.60f, 1f),
+            Color.white, font);
+        var quit = ShieldButton(sh, "TitleQuitButton", "Выйти", -148f,
+            new Color(0.16f, 0.05f, 0.05f, 1f), new Color(0.88f, 0.22f, 0.18f, 1f),
+            new Color(1f, 0.58f, 0.52f, 1f), font);
+        _titleButtons = new[] { start, set, quit };
+
+        // Рычажок-тумблер на кнопке старта: дорожка справа и пимпочка на ней.
+        // Подпись кнопки сдвигаем влево, чтобы не залезала под рычажок.
+        var startLabel = start.GetComponentInChildren<Text>();
+        if (startLabel != null)
+        {
+            startLabel.alignment = TextAnchor.MiddleLeft;
+            startLabel.text = "Начать\nигру";
+            startLabel.fontSize = 30;
+            startLabel.lineSpacing = 0.95f;
+            startLabel.horizontalOverflow = HorizontalWrapMode.Overflow;
+            startLabel.verticalOverflow = VerticalWrapMode.Overflow;
+            var lrt = startLabel.GetComponent<RectTransform>();
+            lrt.offsetMin = new Vector2(26f, 0f);
+            lrt.offsetMax = new Vector2(-118f, 0f);
+        }
+        var track = Decor(start.transform, "ToggleTrack", new Vector2(108f, 0f),
+            new Vector2(96f, 34f), new Color(0.05f, 0.04f, 0.02f, 1f));
+        track.rectTransform.SetAsLastSibling();
+        Frame(start.transform, "ToggleTrackEdge", new Vector2(108f, 0f),
+            new Vector2(96f, 34f), 3f, new Color(1f, 0.72f, 0.14f, 0.9f));
+        var knob = Decor(start.transform, "ToggleKnob", new Vector2(78f, 0f),
+            new Vector2(38f, 52f), new Color(0.92f, 0.90f, 0.84f, 1f));
+        _startKnob = knob.rectTransform;
+        Decor(_startKnob, "KnobGrip1", new Vector2(-7f, 0f), new Vector2(5f, 34f),
+            new Color(0.45f, 0.44f, 0.40f, 1f));
+        Decor(_startKnob, "KnobGrip2", new Vector2(7f, 0f), new Vector2(5f, 34f),
+            new Color(0.45f, 0.44f, 0.40f, 1f));
+        Decor(_startKnob, "KnobLight", new Vector2(0f, 18f), new Vector2(12f, 8f),
+            new Color(1f, 0.45f, 0.10f, 1f));
+
+        start.onClick.AddListener(OnStartMobile);
+        set.onClick.AddListener(OpenSettings);
+        quit.onClick.AddListener(QuitGame);
+
+        // Заголовок поверх щитка и колонны, как на референсе.
+        shadow.transform.SetAsLastSibling();
+        title.transform.SetAsLastSibling();
+
+        _titlePanel.SetActive(false);
+    }
+
+    /// Крупная кнопка внутри электрощитка: тёмная плашка, цветная рамка,
+    /// индикаторная лампочка слева.
+    private Button ShieldButton(Transform parent, string name, string caption, float y,
+        Color bg, Color edge, Color labelColor, Font font)
+    {
+        var b = MakeButton(parent, name, caption, new Vector2(-78f, y), new Vector2(330f, 112f));
+        StyleButtonColor(b, bg, font);
+        var img = b.GetComponent<Image>();
+        if (img != null) { img.sprite = null; img.type = Image.Type.Simple; }
+        Frame(b.transform, "BtnEdge", Vector2.zero, new Vector2(330f, 112f), 4f, edge);
+        Decor(b.transform, "Led", new Vector2(-148f, 38f), new Vector2(12f, 12f), edge);
+        var t = b.GetComponentInChildren<Text>();
+        if (t != null)
+        {
+            t.fontSize = 36;
+            t.color = labelColor;
+            t.alignment = TextAnchor.MiddleCenter;
+        }
+        return b;
+    }
+
+    /// Нажатие «Начать игру» на телефоне: пимпочка-рычажок сдвигается вправо
+    /// по дорожке, как активация тумблера, свечение усиливается — и игра
+    /// начинается. Время нескалированное: в меню timeScale = 0.
+    private void OnStartMobile()
+    {
+        if (_titleAnimating) return;
+        _titleAnimating = true;
+        if (_titleButtons != null)
+            for (var i = 0; i < _titleButtons.Length; i++)
+                if (_titleButtons[i] != null) _titleButtons[i].interactable = false;
+        StartCoroutine(ActivateStartToggle());
+    }
+
+    private System.Collections.IEnumerator ActivateStartToggle()
+    {
+        var from = _startKnob != null ? _startKnob.anchoredPosition.x : 78f;
+        var to = from + 60f;   // пимпочка уходит в правый конец дорожки
+        const float duration = 0.55f;
+        var t = 0f;
+        while (t < 1f)
+        {
+            t += Time.unscaledDeltaTime / duration;
+            var k = Mathf.Clamp01(t);
+            // Резкий старт и мягкая остановка в конце дорожки, как у тумблера.
+            var e = 1f - Mathf.Pow(1f - k, 3f);
+            if (_startKnob != null)
+                _startKnob.anchoredPosition = new Vector2(Mathf.Lerp(from, to, e), 0f);
+            if (_startGlow != null)
+            {
+                var c = _startGlow.color;
+                c.a = Mathf.Lerp(0.22f, 0.75f, e);
+                _startGlow.color = c;
+            }
+            if (_crackGlow != null)
+            {
+                var c = _crackGlow.color;
+                c.a = Mathf.Lerp(0.30f, 0.65f, e);
+                _crackGlow.color = c;
+            }
+            yield return null;
+        }
+        // Короткая пауза в активированном положении, чтобы сдвиг читался.
+        yield return new WaitForSecondsRealtime(0.18f);
+
+        // Возвращаем меню в исходное состояние на следующий показ.
+        if (_startKnob != null) _startKnob.anchoredPosition = new Vector2(from, 0f);
+        if (_startGlow != null)
+        {
+            var c = _startGlow.color; c.a = 0.22f; _startGlow.color = c;
+        }
+        if (_crackGlow != null)
+        {
+            var c = _crackGlow.color; c.a = 0.30f; _crackGlow.color = c;
+        }
+        if (_titleButtons != null)
+            for (var i = 0; i < _titleButtons.Length; i++)
+                if (_titleButtons[i] != null) _titleButtons[i].interactable = true;
+        _titleAnimating = false;
+        StartGame();
     }
 
     private void BuildPausePanel()
