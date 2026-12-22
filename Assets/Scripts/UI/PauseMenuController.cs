@@ -977,17 +977,20 @@ return rt;
 
         var start = LeftButton(_titleContent, "StartButton", "Начать игру", 0f, new Vector2(380f, 78f));
         var set = LeftButton(_titleContent, "TitleSettingsButton", "Настройки", -92f, new Vector2(380f, 62f));
-        var quit = LeftButton(_titleContent, "TitleQuitButton", "Выйти", -166f, new Vector2(380f, 62f));
+        var editor = LeftButton(_titleContent, "TitleEditorButton", "Редактор карты", -166f, new Vector2(380f, 62f));
+        var quit = LeftButton(_titleContent, "TitleQuitButton", "Выйти", -240f, new Vector2(380f, 62f));
 
         // Главное действие светлее остальных — на нём взгляд останавливается.
         StyleButtonColor(start, new Color(0.34f, 0.32f, 0.19f, 0.55f), font);
         var sl = start.GetComponentInChildren<Text>();
         if (sl != null) sl.fontSize = 30;
         StyleButtonColor(set, new Color(0.20f, 0.21f, 0.24f, 0.5f), font);
+        StyleButtonColor(editor, new Color(0.16f, 0.28f, 0.30f, 0.5f), font);
         StyleButtonColor(quit, new Color(0.30f, 0.17f, 0.17f, 0.5f), font);
 
         start.onClick.AddListener(StartGame);
         set.onClick.AddListener(OpenSettings);
+        editor.onClick.AddListener(OpenEditor);
         quit.onClick.AddListener(QuitGame);
 
         _titlePanel.SetActive(false);

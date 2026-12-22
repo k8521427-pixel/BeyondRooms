@@ -59,6 +59,8 @@ public class MapEditor : MonoBehaviour
     [System.Serializable]
     private class SaveData
     {
+        public int version = 1;
+        public string name = "custom-map";
         public List<ItemData> items = new List<ItemData>();
     }
 
@@ -88,6 +90,9 @@ public class MapEditor : MonoBehaviour
     private Image _eraseBg;
     private Text _toast;
     private float _toastUntil;
+    private GameObject _jsonPanel;
+    private InputField _jsonInput;
+    private Text _jsonTitle;
     private RectTransform _joyKnob;
     private Vector2 _joyVec;
     private int _joyFinger = -999;
@@ -519,7 +524,7 @@ public class MapEditor : MonoBehaviour
 
     // --- Сохранение -------------------------------------------------------------
 
-    private void Save(bool silent = false)
+    private string SerializeMap(bool pretty)
     {
         var data = new SaveData();
         for (var i = 0; i < _items.Count; i++)
@@ -530,7 +535,12 @@ public class MapEditor : MonoBehaviour
                 t = it.Type, x = it.Pos.x, y = it.Pos.y, z = it.Pos.z, r = it.RotY
             });
         }
-        var json = JsonUtility.ToJson(data);
+        return JsonUtility.ToJson(data, pretty);
+    }
+
+    private void Save(bool silent = false)
+    {
+        var json = SerializeMap(false);
         PlayerPrefs.SetString(SaveKey, json);
         PlayerPrefs.Save();
         try
@@ -546,19 +556,172 @@ public class MapEditor : MonoBehaviour
     {
         var json = PlayerPrefs.GetString(SaveKey, "");
         if (string.IsNullOrEmpty(json)) return false;
+        return ApplyJson(json, false) >= 0;
+    }
+
+    private void ClearItems()
+    {
+        for (var i = 0; i < _items.Count; i++)
+            if (_items[i].Go != null) Destroy(_items[i].Go);
+        _items.Clear();
+    }
+
+    /// Импорт карты из JSON (тот же формат, что пишет «Сохранить»/экспорт).
+    /// Возвращает число предметов или -1, если JSON битый: текущая карта
+    /// при ошибке не трогается. Координаты клампятся в песочницу.
+    private int ApplyJson(string json, bool saveAfter)
+    {
+        if (string.IsNullOrEmpty(json)) return -1;
+        SaveData data;
+        try { data = JsonUtility.FromJson<SaveData>(json.Trim()); }
+        catch { return -1; }
+        if (data == null || data.items == null) return -1;
+
+        var valid = new List<ItemData>();
+        for (var i = 0; i < data.items.Count && valid.Count < 2000; i++)
+        {
+            var d = data.items[i];
+            if (d == null || System.Array.IndexOf(Types, d.t) < 0) continue;
+            if (float.IsNaN(d.x) || float.IsNaN(d.y) || float.IsNaN(d.z) || float.IsNaN(d.r)) continue;
+            d.x = Mathf.Clamp(d.x, -Half + 0.5f, Half - 0.5f);
+            d.z = Mathf.Clamp(d.z, -Half + 0.5f, Half - 0.5f);
+            d.y = Mathf.Clamp(d.y, 0f, WallH);
+            valid.Add(d);
+        }
+        ClearItems();
+        for (var i = 0; i < valid.Count; i++)
+        {
+            var d = valid[i];
+            AddItem(d.t, new Vector3(d.x, d.y, d.z), d.r);
+        }
+        if (saveAfter) Save(silent: true);
+        return valid.Count;
+    }
+
+    /// Куда экспорт пишет файл и откуда импорт его ищет: рядом с exe
+    /// (на ПК удобно пересылать), persistentDataPath и Загрузки.
+    private List<string> JsonFileCandidates()
+    {
+        var paths = new List<string>();
         try
         {
-            var data = JsonUtility.FromJson<SaveData>(json);
-            if (data == null || data.items == null) return false;
-            for (var i = 0; i < data.items.Count; i++)
+            var exeDir = System.IO.Path.GetDirectoryName(Application.dataPath);
+            if (!string.IsNullOrEmpty(exeDir))
             {
-                var d = data.items[i];
-                if (System.Array.IndexOf(Types, d.t) < 0) continue;
-                AddItem(d.t, new Vector3(d.x, d.y, d.z), d.r);
+                paths.Add(System.IO.Path.Combine(exeDir, "BeyondRooms-map.json"));
+                paths.Add(System.IO.Path.Combine(exeDir, "custom-map.json"));
             }
-            return true;
         }
-        catch { return false; }
+        catch { }
+        paths.Add(System.IO.Path.Combine(Application.persistentDataPath, "BeyondRooms-map.json"));
+        paths.Add(System.IO.Path.Combine(Application.persistentDataPath, "custom-map.json"));
+        try
+        {
+            var home = System.Environment.GetFolderPath(System.Environment.SpecialFolder.UserProfile);
+            if (!string.IsNullOrEmpty(home))
+            {
+                paths.Add(System.IO.Path.Combine(home, "Downloads", "BeyondRooms-map.json"));
+                paths.Add(System.IO.Path.Combine(home, "Downloads", "custom-map.json"));
+            }
+        }
+        catch { }
+        return paths;
+    }
+
+    /// Экспорт: JSON в буфер обмена + файл BeyondRooms-map.json рядом с
+    /// игрой, и панель, где JSON виден и его можно скопировать вручную.
+    private void ExportJson()
+    {
+        Save(silent: true);
+        var json = SerializeMap(true);
+        var written = "";
+        var candidates = JsonFileCandidates();
+        for (var i = 0; i < candidates.Count; i++)
+        {
+            try
+            {
+                System.IO.File.WriteAllText(candidates[i], json);
+                written = candidates[i];
+                break;
+            }
+            catch { }
+        }
+        try { GUIUtility.systemCopyBuffer = json; } catch { }
+        OpenJsonPanel("ЭКСПОРТ JSON",
+            written.Length > 0
+                ? "Файл: " + written + " · JSON уже в буфере обмена"
+                : "JSON в буфере обмена — вставь его куда нужно",
+            json);
+        Toast("Экспорт JSON: " + _items.Count + " предметов");
+    }
+
+    /// Импорт: панель с полем — вставь JSON (Ctrl+V) и нажми
+    /// «Импортировать», либо подтяни из буфера/файла кнопкой ниже.
+    private void ImportJson()
+    {
+        OpenJsonPanel("ИМПОРТ JSON",
+            "Вставь JSON карты в поле и нажми «Импортировать». " +
+            "Или положи BeyondRooms-map.json рядом с игрой / в Загрузки.",
+            "");
+    }
+
+    private void FillJsonFromClipboardOrFile()
+    {
+        var clip = "";
+        try { clip = GUIUtility.systemCopyBuffer; } catch { }
+        if (!string.IsNullOrEmpty(clip) && clip.Contains("\"items\""))
+        {
+            _jsonInput.text = clip;
+            Toast("JSON взят из буфера обмена");
+            return;
+        }
+        var candidates = JsonFileCandidates();
+        for (var i = 0; i < candidates.Count; i++)
+        {
+            try
+            {
+                if (!System.IO.File.Exists(candidates[i])) continue;
+                _jsonInput.text = System.IO.File.ReadAllText(candidates[i]);
+                Toast("JSON взят из файла: " + candidates[i]);
+                return;
+            }
+            catch { }
+        }
+        Toast("Не нашёл JSON ни в буфере, ни в файле BeyondRooms-map.json");
+    }
+
+    private void DoImportJson()
+    {
+        var n = ApplyJson(_jsonInput != null ? _jsonInput.text : "", true);
+        if (n < 0)
+        {
+            Toast("JSON не понят — проверь, что вставлена вся карта");
+            return;
+        }
+        CloseJsonPanel();
+        Toast("Импортировано предметов: " + n);
+    }
+
+    private void OpenJsonPanel(string title, string hint, string text)
+    {
+        if (_jsonPanel == null) return;
+        _jsonTitle.text = title;
+        var hintLabel = _jsonPanel.transform.Find("JsonHint");
+        if (hintLabel != null) hintLabel.GetComponent<Text>().text = hint;
+        _jsonInput.text = text;
+        _jsonPanel.SetActive(true);
+        Cursor.visible = true;
+        Cursor.lockState = CursorLockMode.None;
+    }
+
+    private void CloseJsonPanel()
+    {
+        if (_jsonPanel != null) _jsonPanel.SetActive(false);
+    }
+
+    private bool JsonPanelOpen
+    {
+        get { return _jsonPanel != null && _jsonPanel.activeSelf; }
     }
 
     // --- Ввод и полёт -----------------------------------------------------------
@@ -573,7 +736,25 @@ public class MapEditor : MonoBehaviour
             if (Input.GetKeyDown(KeyCode.Escape)) BackToEdit();
             return;
         }
+        if (JsonPanelOpen)
+        {
+            if (Input.GetKeyDown(KeyCode.Escape)) CloseJsonPanel();
+            return;
+        }
         if (Input.GetKeyDown(KeyCode.Escape)) { ExitToMenu(); return; }
+        if (!Application.isMobilePlatform)
+        {
+            for (var i = 0; i < Types.Length; i++)
+                if (Input.GetKeyDown(KeyCode.Alpha1 + i)) Select(i);
+            if (Input.GetMouseButtonDown(1) && !OverUi(-1))
+            {
+                var ray = _cam != null ? _cam.ScreenPointToRay(Input.mousePosition) : new Ray();
+                RaycastHit hit;
+                if (_cam != null && Physics.Raycast(ray, out hit, 60f, ~0,
+                        QueryTriggerInteraction.Ignore))
+                    EraseAt(hit);
+            }
+        }
 
         ReadPointers();
         Fly(Time.unscaledDeltaTime);
@@ -779,6 +960,12 @@ public class MapEditor : MonoBehaviour
         _eraseBg = eraseBtn.GetComponent<Image>();
         _eraseLabel = eraseBtn.GetComponentInChildren<Text>();
 
+        // Под стиранием: экспорт/импорт карты в JSON.
+        Chip(e, "Экспорт JSON", new Vector2(0f, 1f), new Vector2(24f, -162f),
+            new Vector2(280f, 52f), new Color(0.40f, 0.75f, 1f), 22, ExportJson);
+        Chip(e, "Импорт JSON", new Vector2(0f, 1f), new Vector2(24f, -226f),
+            new Vector2(280f, 52f), new Color(0.75f, 0.55f, 1f), 22, ImportJson);
+
         // Справа сверху: Сохранить / Играть / Выход.
         Chip(e, "Сохранить", new Vector2(1f, 1f), new Vector2(-548f, -22f),
             new Vector2(270f, 64f), new Color(0.45f, 0.95f, 0.55f), 26,
@@ -789,7 +976,9 @@ public class MapEditor : MonoBehaviour
             new Vector2(220f, 64f), new Color(1f, 0.45f, 0.40f), 26, ExitToMenu);
 
         // Подсказка над палитрой.
-        var hint = Label(e, "Тап — поставить · свайп — обзор · джойстик — лететь",
+        var hint = Label(e, Application.isMobilePlatform
+            ? "Тап — поставить · свайп — обзор · джойстик — лететь"
+            : "ЛКМ — поставить · ПКМ — стереть · WASD+Space/Q — лететь · 1-6 — предмет · тяни мышь — обзор",
             new Vector2(0.5f, 0f), new Vector2(0f, 196f), new Vector2(1100f, 36f), 22,
             new Color(1f, 1f, 1f, 0.75f));
         hint.alignment = TextAnchor.MiddleCenter;
@@ -811,6 +1000,8 @@ public class MapEditor : MonoBehaviour
             new Color(1f, 0.85f, 0.25f), 26, BackToEdit);
         _playUi.SetActive(false);
 
+        BuildJsonPanel(go.transform);
+
         // Тост по центру сверху.
         _toast = Label(go.transform, "", new Vector2(0.5f, 1f),
             new Vector2(0f, -104f), new Vector2(1200f, 44f), 26,
@@ -819,6 +1010,92 @@ public class MapEditor : MonoBehaviour
         _toast.gameObject.SetActive(false);
 
         go.SetActive(false);
+    }
+
+
+    /// Панель JSON: поле с текстом карты и кнопки импорта/закрытия.
+    /// Поверх редактора, полёт и постановка на время панели выключены.
+    private void BuildJsonPanel(Transform parent)
+    {
+        _jsonPanel = new GameObject("JsonPanel", typeof(RectTransform), typeof(Image));
+        _jsonPanel.transform.SetParent(parent, false);
+        var rt = _jsonPanel.GetComponent<RectTransform>();
+        rt.anchorMin = rt.anchorMax = new Vector2(0.5f, 0.5f);
+        rt.pivot = new Vector2(0.5f, 0.5f);
+        rt.anchoredPosition = Vector2.zero;
+        rt.sizeDelta = new Vector2(980f, 560f);
+        var bg = _jsonPanel.GetComponent<Image>();
+        bg.color = new Color(0.03f, 0.03f, 0.04f, 0.94f);
+        Frame(_jsonPanel.transform, rt.sizeDelta, new Color(0.40f, 0.75f, 1f));
+
+        _jsonTitle = Label(_jsonPanel.transform, "JSON", new Vector2(0.5f, 0.5f),
+            new Vector2(0f, 238f), new Vector2(900f, 44f), 30,
+            new Color(1f, 0.85f, 0.25f));
+        _jsonTitle.alignment = TextAnchor.MiddleCenter;
+
+        var hint = Label(_jsonPanel.transform, "", new Vector2(0.5f, 0.5f),
+            new Vector2(0f, 192f), new Vector2(920f, 64f), 19,
+            new Color(1f, 1f, 1f, 0.85f));
+        hint.gameObject.name = "JsonHint";
+        hint.alignment = TextAnchor.MiddleCenter;
+
+        // Поле ввода JSON: обычный шрифт, пиксельный тут нечитаем.
+        var fieldGo = new GameObject("JsonInput",
+            typeof(RectTransform), typeof(Image), typeof(InputField));
+        fieldGo.transform.SetParent(_jsonPanel.transform, false);
+        var frt = fieldGo.GetComponent<RectTransform>();
+        frt.anchorMin = frt.anchorMax = new Vector2(0.5f, 0.5f);
+        frt.pivot = new Vector2(0.5f, 0.5f);
+        frt.anchoredPosition = new Vector2(0f, -8f);
+        frt.sizeDelta = new Vector2(920f, 300f);
+        fieldGo.GetComponent<Image>().color = new Color(0.10f, 0.10f, 0.12f, 1f);
+
+        var mono = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+        var textGo = new GameObject("Text", typeof(RectTransform), typeof(Text));
+        textGo.transform.SetParent(fieldGo.transform, false);
+        var trt = textGo.GetComponent<RectTransform>();
+        trt.anchorMin = Vector2.zero;
+        trt.anchorMax = Vector2.one;
+        trt.offsetMin = new Vector2(12f, 8f);
+        trt.offsetMax = new Vector2(-12f, -8f);
+        var text = textGo.GetComponent<Text>();
+        text.font = mono;
+        text.fontSize = 17;
+        text.color = new Color(0.85f, 0.95f, 0.85f);
+        text.alignment = TextAnchor.UpperLeft;
+        text.horizontalOverflow = HorizontalWrapMode.Wrap;
+        text.verticalOverflow = VerticalWrapMode.Truncate;
+
+        var phGo = new GameObject("Placeholder", typeof(RectTransform), typeof(Text));
+        phGo.transform.SetParent(fieldGo.transform, false);
+        var prt = phGo.GetComponent<RectTransform>();
+        prt.anchorMin = Vector2.zero;
+        prt.anchorMax = Vector2.one;
+        prt.offsetMin = new Vector2(12f, 8f);
+        prt.offsetMax = new Vector2(-12f, -8f);
+        var ph = phGo.GetComponent<Text>();
+        ph.font = mono;
+        ph.fontSize = 17;
+        ph.color = new Color(1f, 1f, 1f, 0.35f);
+        ph.text = "{ \"version\": 1, \"items\": [ ... ] }";
+
+        _jsonInput = fieldGo.GetComponent<InputField>();
+        _jsonInput.textComponent = text;
+        _jsonInput.placeholder = ph;
+        _jsonInput.lineType = InputField.LineType.MultiLineNewline;
+        _jsonInput.characterLimit = 0;
+
+        Chip(_jsonPanel.transform, "Импортировать", new Vector2(0.5f, 0.5f),
+            new Vector2(-320f, -222f), new Vector2(320f, 58f),
+            new Color(0.45f, 0.95f, 0.55f), 23, DoImportJson);
+        Chip(_jsonPanel.transform, "Из буфера/файла", new Vector2(0.5f, 0.5f),
+            new Vector2(0f, -222f), new Vector2(320f, 58f),
+            new Color(0.40f, 0.75f, 1f), 23, FillJsonFromClipboardOrFile);
+        Chip(_jsonPanel.transform, "Закрыть", new Vector2(0.5f, 0.5f),
+            new Vector2(320f, -222f), new Vector2(260f, 58f),
+            new Color(1f, 0.45f, 0.40f), 23, CloseJsonPanel);
+
+        _jsonPanel.SetActive(false);
     }
 
     private void BuildPalette(Transform e)
@@ -982,7 +1259,8 @@ public class MapEditor : MonoBehaviour
         go.transform.SetParent(parent, false);
         var rt = go.GetComponent<RectTransform>();
         rt.anchorMin = rt.anchorMax = anchor;
-        rt.pivot = new Vector2(anchor.x < 0.5f ? 0f : 1f, anchor.y > 0.5f ? 1f : 0f);
+        rt.pivot = new Vector2(anchor.x < 0.5f ? 0f : anchor.x > 0.5f ? 1f : 0.5f,
+            anchor.y > 0.5f ? 1f : anchor.y < 0.5f ? 0f : 0.5f);
         // pos задаётся от угла до ближнего края кнопки.
         rt.anchoredPosition = pos;
         rt.sizeDelta = size;
