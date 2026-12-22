@@ -339,6 +339,15 @@ public class GameBootstrap : MonoBehaviour
             yield return new WaitForSecondsRealtime(0.4f);
         }
 
+        // -editor: перед снимком открыть редактор карты (проверка палитры,
+        // джойстика и кнопок высоты без телефона).
+        if (HasArg("-editor"))
+        {
+            var pmEd = Object.FindFirstObjectByType<PauseMenuController>();
+            if (pmEd != null) pmEd.OpenEditor();
+            yield return new WaitForSecondsRealtime(0.6f);
+        }
+
         // -admin: перед снимком открыть админ-панель.
         if (HasArg("-admin"))
         {

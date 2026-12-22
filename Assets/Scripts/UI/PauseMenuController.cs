@@ -73,6 +73,7 @@ public class PauseMenuController : MonoBehaviour
     // Мобильный титульник — 3D-локация (комната с электрощитком и трещиной),
     // см. TitleRoom3D. Плоской панели поверх неё нет.
     private TitleRoom3D _titleRoom;
+    private MapEditor _editor;
     private SettingsUI _settings;
     /// Вывески выхода в мире скрыты, пока открыто меню: их зелёный текст
     /// просвечивал над панелью настроек и выглядел как «вылезающий» за экран.
@@ -155,6 +156,17 @@ public class PauseMenuController : MonoBehaviour
 
     private void Update()
     {
+        // Редактор карты живёт своим вводом: пауза/админка поверх него
+        // не открываются, мобильные кнопки игры прячем.
+        if (MapEditor.IsOpen)
+        {
+            if (_mobilePauseButton != null && _mobilePauseButton.activeSelf)
+                _mobilePauseButton.SetActive(false);
+            if (_mobileAdminButton != null && _mobileAdminButton.activeSelf)
+                _mobileAdminButton.SetActive(false);
+            return;
+        }
+
         // TAB — админ-меню выбора уровня (только во время игры).
         if (Input.GetKeyDown(KeyCode.Tab))
         {
@@ -404,6 +416,18 @@ public class PauseMenuController : MonoBehaviour
     public void StartGame()
     {
         SetScreen(MenuScreen.None);
+    }
+
+    /// Открыть редактор своей карты (кнопка сбоку 3D-меню).
+    /// Титул прячем через SetScreen(None), дальше камерой и вводом
+    /// владеет MapEditor; выход из него возвращает титульный экран.
+    public void OpenEditor()
+    {
+        if (_editor == null) _editor = gameObject.AddComponent<MapEditor>();
+        SetScreen(MenuScreen.None);
+        if (_mobilePauseButton != null) _mobilePauseButton.SetActive(false);
+        if (_mobileAdminButton != null) _mobileAdminButton.SetActive(false);
+        _editor.Open(() => SetScreen(MenuScreen.Title));
     }
 
     /// Полный выход из игры (кнопка «Выйти»). В редакторе просто останавливает
@@ -991,6 +1015,7 @@ return rt;
         _titleRoom.OnStart = StartGame;
         _titleRoom.OnSettings = OpenSettings;
         _titleRoom.OnQuit = QuitGame;
+        _titleRoom.OnEditor = OpenEditor;
 
         _titlePanel.SetActive(false);
     }

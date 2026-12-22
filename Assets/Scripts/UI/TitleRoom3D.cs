@@ -22,6 +22,7 @@ public class TitleRoom3D : MonoBehaviour
     public System.Action OnStart;
     public System.Action OnSettings;
     public System.Action OnQuit;
+    public System.Action OnEditor;
 
     private static readonly Vector3 RoomOrigin = new Vector3(0f, 60f, 0f);
     private static readonly Vector3 CamLocal = new Vector3(0.15f, 1.68f, -6.6f);
@@ -45,6 +46,7 @@ public class TitleRoom3D : MonoBehaviour
     private Transform _startBtn;
     private Transform _settingsBtn;
     private Transform _quitBtn;
+    private Transform _editorBtn;
 
     /// Показать 3D-меню: построить комнату (один раз) и увести камеру в неё.
     public void Show()
@@ -162,6 +164,7 @@ public class TitleRoom3D : MonoBehaviour
         if (n == "MenuBtnStart") StartCoroutine(ActivateStart());
         else if (n == "MenuBtnSettings") { Press(_settingsBtn); if (OnSettings != null) OnSettings(); }
         else if (n == "MenuBtnQuit") { Press(_quitBtn); if (OnQuit != null) OnQuit(); }
+        else if (n == "MenuBtnEditor") { Press(_editorBtn); if (OnEditor != null) OnEditor(); }
     }
 
     /// Короткое вдавливание кнопки при нажатии (обратная связь пальцу).
@@ -291,6 +294,7 @@ public class TitleRoom3D : MonoBehaviour
 
         BuildPillar(r, wallpaper, stucco);
         BuildShield(r, stuccoDark);
+        BuildEditorSign(r);
         BuildTitle(r);
     }
 
@@ -472,6 +476,48 @@ public class TitleRoom3D : MonoBehaviour
                 new Vector2(450f, 80f), 46, labelColor);
         }
         return b;
+    }
+
+    /// Кнопка редактора сбоку меню: отдельная табличка на стойке справа,
+    /// как просил пользователь («в меню сбоку просто»). Не в щитке, чтобы
+    /// не спорить с тремя главными кнопками, но читается сразу.
+    private void BuildEditorSign(Transform r)
+    {
+        var g = new GameObject("EditorSign");
+        g.transform.SetParent(r, false);
+        g.transform.localPosition = new Vector3(4.15f, 1.5f, -0.55f);
+        g.transform.localRotation = Quaternion.Euler(0f, 24f, 0f);
+        var s = g.transform;
+
+        // Стойка до пола и табличка.
+        Cyl(s, "SignPost", new Vector3(0f, -0.95f, 0.06f), 0.045f, 1.15f,
+            new Color(0.30f, 0.30f, 0.31f));
+        Greybox.Box(s, "SignBase", new Vector3(0f, -1.47f, 0.06f),
+            new Vector3(0.55f, 0.07f, 0.4f), new Color(0.26f, 0.26f, 0.25f), false);
+
+        var root = new GameObject("MenuBtnEditorRoot");
+        root.transform.SetParent(s, false);
+        root.transform.localPosition = Vector3.zero;
+        Greybox.Box(root.transform, "MenuBtnEditor", Vector3.zero,
+            new Vector3(1.25f, 0.52f, 0.09f), new Color(0.10f, 0.09f, 0.04f), true);
+        _editorBtn = root.transform;
+        var edge = new Color(1f, 0.85f, 0.25f);
+        Greybox.Glow(_editorBtn, "EdgeT", new Vector3(0f, 0.245f, -0.048f),
+            new Vector3(1.25f, 0.03f, 0.012f), edge, 1.6f);
+        Greybox.Glow(_editorBtn, "EdgeB", new Vector3(0f, -0.245f, -0.048f),
+            new Vector3(1.25f, 0.03f, 0.012f), edge, 1.6f);
+        Greybox.Glow(_editorBtn, "EdgeL", new Vector3(-0.61f, 0f, -0.048f),
+            new Vector3(0.03f, 0.52f, 0.012f), edge, 1.6f);
+        Greybox.Glow(_editorBtn, "EdgeR", new Vector3(0.61f, 0f, -0.048f),
+            new Vector3(0.03f, 0.52f, 0.012f), edge, 1.6f);
+        // Гаечный ключ — жёлтый ромб с вырезом, читается как инструмент.
+        var wrench = Greybox.Glow(_editorBtn, "Wrench", new Vector3(-0.42f, 0.02f, -0.055f),
+            new Vector3(0.16f, 0.16f, 0.02f), edge, 1.8f);
+        wrench.transform.localRotation = Quaternion.Euler(0f, 0f, 45f);
+        WorldText(_editorBtn, "РЕДАКТОР", new Vector3(0.13f, 0f, -0.055f), 0.0021f,
+            new Vector2(430f, 80f), 44, new Color(1f, 0.92f, 0.55f));
+        Greybox.PointLight(s, "SignLight", new Vector3(0f, 0.3f, -0.7f),
+            new Color(1f, 0.85f, 0.45f), 0.7f, 2.6f);
     }
 
     /// Заголовок сверху: светящийся пиксельный текст с тенью, как вывеска.
