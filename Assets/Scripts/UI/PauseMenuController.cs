@@ -1094,7 +1094,7 @@ return rt;
         mrt.anchoredPosition = new Vector2(-20f, -20f);
         var mlabel = mb.GetComponentInChildren<Text>();
         if (mlabel != null) { mlabel.text = "II"; mlabel.font = font; mlabel.fontSize = 36; }
-        StyleButtonColor(mb.GetComponent<Button>(), new Color(0.08f, 0.08f, 0.09f, 0.50f), font);
+        StyleButtonColor(mb.GetComponent<Button>(), new Color(0.08f, 0.08f, 0.09f, 0.25f), font);
         mb.GetComponent<Button>().onClick.AddListener(TogglePause);
         _mobilePauseButton = mb;
         _mobilePauseButton.SetActive(MobileInputActive());
@@ -1109,7 +1109,7 @@ return rt;
         art.anchoredPosition = new Vector2(-20f, -118f);
         var alabel = ab.GetComponentInChildren<Text>();
         if (alabel != null) { alabel.text = "ADM"; alabel.font = font; alabel.fontSize = 30; }
-        StyleButtonColor(ab.GetComponent<Button>(), new Color(0.08f, 0.08f, 0.09f, 0.50f), font);
+        StyleButtonColor(ab.GetComponent<Button>(), new Color(0.08f, 0.08f, 0.09f, 0.25f), font);
         ab.GetComponent<Button>().onClick.AddListener(ToggleAdmin);
         _mobileAdminButton = ab;
         _mobileAdminButton.SetActive(MobileInputActive());

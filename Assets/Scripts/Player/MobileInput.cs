@@ -474,7 +474,7 @@ public class MobileInput : MonoBehaviour
     {
         // Круглое кольцо со стрелками и полупрозрачная палочка, как на
         // скриншоте пользователя.
-        DrawTex(_joyBase, _stickRadius, UISprites.Circle(), new Color(0f,0f,0f,0.28f));
+        DrawTex(_joyBase, _stickRadius, UISprites.Circle(), new Color(0f,0f,0f,0.14f));
         DrawTex(_joyBase, _stickRadius, UISprites.Ring(), new Color(1f,1f,1f,0.55f));
         var sty = GuiStyles.Label(Mathf.RoundToInt(_stickRadius * 0.34f),
             TextAnchor.MiddleCenter, FontStyle.Bold);
@@ -485,7 +485,7 @@ public class MobileInput : MonoBehaviour
         GUI.Label(new Rect(_joyBase.x-a-b, _joyBase.y-b, b*2, b*2), "\u25C0", sty);
         GUI.Label(new Rect(_joyBase.x+a-b, _joyBase.y-b, b*2, b*2), "\u25B6", sty);
         GUI.color = prev;
-        DrawTex(_joyKnob, _stickKnob, UISprites.Circle(), new Color(1f,1f,1f,0.38f));
+        DrawTex(_joyKnob, _stickKnob, UISprites.Circle(), new Color(1f,1f,1f,0.22f));
         DrawTex(_joyKnob, _stickKnob, UISprites.Ring(), new Color(1f,1f,1f,0.65f));
     }
 
@@ -520,8 +520,8 @@ public class MobileInput : MonoBehaviour
 
         // Круглая полупрозрачная кнопка с белой обводкой, как на референсе.
         DrawTex(c, rad, UISprites.Circle(), active
-            ? new Color(0.16f, 0.16f, 0.16f, 0.72f)
-            : new Color(0.05f, 0.05f, 0.05f, 0.42f));
+            ? new Color(0.16f, 0.16f, 0.16f, 0.38f)
+            : new Color(0.05f, 0.05f, 0.05f, 0.20f));
         DrawTex(c, rad, UISprites.Ring(), new Color(1f, 1f, 1f, active ? 0.85f : 0.60f));
 
         if (icon != null)
@@ -587,7 +587,7 @@ public class MobileInput : MonoBehaviour
         var rad = r.height * 0.5f;
 
         DrawOctagon(c, rad, new Color(1f, 1f, 1f, 0.55f));
-        DrawOctagon(c, rad * 0.90f, new Color(0.05f, 0.05f, 0.05f, 0.48f));
+        DrawOctagon(c, rad * 0.90f, new Color(0.05f, 0.05f, 0.05f, 0.24f));
 
         // Ромб: повёрнутый на 45° квадрат.
         var s = rad * 0.34f;
