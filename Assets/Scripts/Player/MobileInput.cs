@@ -24,6 +24,8 @@ public class MobileInput : MonoBehaviour
     public bool Crouch;              // присед (на ПК — Ctrl)
     public bool Point;               // кнопка «ТОЧКА» в режиме постройки
     public bool DestroyHit;          // кнопка «РАЗБИТЬ» — удар молотком по доске
+    public bool Sprint;              // кнопка бега (удержание)
+    public bool FlashlightToggle;    // импульс кнопки фонарика
 
     /// Принудительно показать мобильный интерфейс на ПК для теста (клавиша Y).
     public bool ForceShow;
@@ -76,7 +78,9 @@ public class MobileInput : MonoBehaviour
     private Vector2 _lookAcc;
 
     // Кнопки: две составные + «ТОЧКА» в режиме постройки + «РАЗБИТЬ».
-    private Rect _actionR, _jumpR, _pointR, _destroyR;
+    private Rect _actionR, _jumpR, _pointR, _destroyR, _runR, _flashR;
+    private int _runFinger = -1;
+    private bool _flashPulse;
 
     // Кнопка «РАЗБИТЬ»: появляется, только когда в руках молоток и прицел
     // на доске. Каждое нажатие — один удар.
@@ -194,56 +198,31 @@ public class MobileInput : MonoBehaviour
         float btn = side * 0.15f * scale * 1.25f;
         float gap = btn * 0.22f;
 
-        // Джойстик масштабируется вместе с кнопками: держать его отдельно от
-        // общего размера странно — ползунок называется «размер кнопок».
-        _stickRadius = btn * 0.60f;
-        _stickKnob = btn * 0.26f;
-
-        // Джойстик — слева внизу, с отступом в один радиус от краёв.
+        // Раскладка как на референсе пользователя: большой круглый
+        // джойстик слева внизу, крупная «рука» справа внизу, бег над ней
+        // по диагонали, прыжок/присед левее руки, фонарик над прыжком.
+        // Центр экрана остаётся свободным, кнопки не накладываются.
+        _stickRadius = btn * 0.78f;
+        _stickKnob = btn * 0.34f;
         _joyBase = new Vector2(_stickRadius + gap, h - _stickRadius - gap);
 
-        // Кнопка «ВЗЯТЬ» — сбоку от джойстика, чуть выше и правее.
-        // Тап — взять/поставить, удержание — кинуть.
-        _actionR = new Rect(_joyBase.x + _stickRadius + gap, h - btn - gap, btn, btn);
+        float action = btn * 1.22f;
+        _actionR = new Rect(w - action - gap, h - action - gap, action, action);
 
-        // Правый нижний угол — прыжок/присед одной кнопкой.
-        // Тап — прыжок, удержание — присед.
-        float bx = w - btn - gap;
-        float by = h - btn - gap;
-        _jumpR = new Rect(bx, by, btn, btn);
-
-        // «ТОЧКА» — над кнопкой прыжка. Появляется только в режиме постройки,
-        // чтобы не занимать экран постоянно.
-        _pointR = new Rect(bx, by - btn - gap, btn, btn);
-
-        // «РАЗБИТЬ» — столбиком над прыжком; при постройке уступает место
-        // кнопке «ТОЧКА», чтобы они не накладывались друг на друга.
-        var destroyY = BuildingNow ? by - btn * 2f - gap * 2f : by - btn - gap;
-        _destroyR = new Rect(bx, destroyY, btn, btn);
-
-        // Экран узкий — проверяем, что кнопка прыжка не наехала на джойстик.
-        // Если наехала, ужимаем кнопки до свободного места.
-        var leftEdge = _actionR.xMax;
-        if (leftEdge + gap > bx)
-        {
-            var free = bx - gap - leftEdge;
-            if (free > 40f)
-            {
-                var shrink = free / btn;
-                btn *= shrink;
-                gap = btn * 0.22f;
-                _stickRadius *= shrink;
-                _stickKnob *= shrink;
-                _joyBase = new Vector2(_stickRadius + gap, h - _stickRadius - gap);
-                _actionR = new Rect(_joyBase.x + _stickRadius + gap, h - btn - gap, btn, btn);
-                bx = w - btn - gap;
-                by = h - btn - gap;
-                _jumpR = new Rect(bx, by, btn, btn);
-                _pointR = new Rect(bx, by - btn - gap, btn, btn);
-                _destroyR = new Rect(bx, BuildingNow ? by - btn * 2f - gap * 2f
-                                                    : by - btn - gap, btn, btn);
-            }
-        }
+        float small = btn * 0.80f;
+        // Бег — над рукой и чуть левее, как бегущий человечек на скриншоте.
+        _runR = new Rect(w - small - gap * 1.6f, _actionR.y - small - gap * 0.7f, small, small);
+        // Прыжок/присед — слева от руки на той же высоте низа.
+        _jumpR = new Rect(_actionR.x - small - gap, h - small - gap, small, small);
+        // Фонарик — над прыжком, меньше остальных.
+        float flash = btn * 0.62f;
+        _flashR = new Rect(_jumpR.center.x - flash * 0.5f, _jumpR.y - flash - gap, flash, flash);
+        // Точка/разбить — над бегом столбиком справа, не споря с паузой/ADM:
+        // они справа сверху, а эти кнопки живут в нижней половине.
+        _pointR = new Rect(w - small - gap, _runR.y - small - gap, small, small);
+        _destroyR = BuildingNow
+            ? new Rect(w - small - gap, _pointR.y - small - gap, small, small)
+            : _pointR;
     }
 
     private void Update()
@@ -337,6 +316,8 @@ public class MobileInput : MonoBehaviour
         Crouch = _crouchHeld;
         Point = _pointDone;
         DestroyHit = _destroyPulse;
+        Sprint = _runFinger >= 0;
+        FlashlightToggle = _flashPulse;
 
         // Счётчики только для автотеста: по ним видно, что именно сработало.
         if (_pickupDone) TestInteractCount++;
@@ -349,6 +330,7 @@ public class MobileInput : MonoBehaviour
         _throwDone = false;
         _pointDone = false;
         _destroyPulse = false;
+        _flashPulse = false;
     }
 
     /// Общая обработка указателя: один код и для пальца, и для мыши.
@@ -368,6 +350,9 @@ public class MobileInput : MonoBehaviour
                 _destroyFinger = id;
                 return;
             }
+
+            if (_runR.Contains(pos)) { _runFinger = id; return; }
+            if (_flashR.Contains(pos)) { _flashPulse = true; return; }
 
             // Действие: сразу НЕ срабатываем — надо понять, тап это или
             // удержание. Тап = взять/поставить, удержание = кинуть.
@@ -422,6 +407,7 @@ public class MobileInput : MonoBehaviour
             if (id == _joyFinger) ReleaseJoystick();
             if (id == _lookFinger) _lookFinger = -1;
             if (id == _destroyFinger) _destroyFinger = -1;
+            if (id == _runFinger) _runFinger = -1;
 
             if (id == _actionFinger)
             {
@@ -473,6 +459,8 @@ public class MobileInput : MonoBehaviour
         DrawJoystick();
         DrawActionButton();
         DrawJumpCrouchButton();
+        DrawRunButton();
+        DrawFlashButton();
         if (BuildingNow) DrawPointButton(_pointR);
         if (DestroyAvailable()) DrawDestroyButton(_destroyR);
     }
@@ -484,9 +472,28 @@ public class MobileInput : MonoBehaviour
     /// видно комнату. Палочка плотнее базы, чтобы читалась.
     private void DrawJoystick()
     {
-        DrawOctagon(_joyBase, _stickRadius, new Color(0f, 0f, 0f, 0.45f));
-        DrawOctagon(_joyBase, _stickRadius * 0.90f, new Color(1f, 1f, 1f, 0.50f));
-        DrawOctagon(_joyKnob, _stickKnob, new Color(0f, 0f, 0f, 0.68f));
+        // Круглое кольцо со стрелками и полупрозрачная палочка, как на
+        // скриншоте пользователя.
+        DrawTex(_joyBase, _stickRadius, UISprites.Circle(), new Color(0f,0f,0f,0.28f));
+        DrawTex(_joyBase, _stickRadius, UISprites.Ring(), new Color(1f,1f,1f,0.55f));
+        var sty = GuiStyles.Label(Mathf.RoundToInt(_stickRadius * 0.34f),
+            TextAnchor.MiddleCenter, FontStyle.Bold);
+        var prev = GUI.color; GUI.color = new Color(1f,1f,1f,0.75f);
+        float a = _stickRadius * 0.80f, b = _stickRadius * 0.42f;
+        GUI.Label(new Rect(_joyBase.x-b, _joyBase.y-a-b, b*2, b*2), "\u25B2", sty);
+        GUI.Label(new Rect(_joyBase.x-b, _joyBase.y+a-b, b*2, b*2), "\u25BC", sty);
+        GUI.Label(new Rect(_joyBase.x-a-b, _joyBase.y-b, b*2, b*2), "\u25C0", sty);
+        GUI.Label(new Rect(_joyBase.x+a-b, _joyBase.y-b, b*2, b*2), "\u25B6", sty);
+        GUI.color = prev;
+        DrawTex(_joyKnob, _stickKnob, UISprites.Circle(), new Color(1f,1f,1f,0.38f));
+        DrawTex(_joyKnob, _stickKnob, UISprites.Ring(), new Color(1f,1f,1f,0.65f));
+    }
+
+    private static void DrawTex(Vector2 center, float radius, Texture2D tex, Color color)
+    {
+        var prev = GUI.color; GUI.color = color;
+        GUI.DrawTexture(new Rect(center.x-radius, center.y-radius, radius*2f, radius*2f), tex);
+        GUI.color = prev;
     }
 
     private static Texture2D OctaTex()
@@ -511,11 +518,11 @@ public class MobileInput : MonoBehaviour
         var c = new Vector2(r.center.x, r.center.y);
         var rad = r.height * 0.5f;
 
-        // Обводка (белая) + тёмная заливка внутри, обе полупрозрачные.
-        DrawOctagon(c, rad, new Color(1f, 1f, 1f, active ? 0.75f : 0.55f));
-        DrawOctagon(c, rad * (active ? 0.86f : 0.90f), active
+        // Круглая полупрозрачная кнопка с белой обводкой, как на референсе.
+        DrawTex(c, rad, UISprites.Circle(), active
             ? new Color(0.16f, 0.16f, 0.16f, 0.72f)
-            : new Color(0.05f, 0.05f, 0.05f, 0.48f));
+            : new Color(0.05f, 0.05f, 0.05f, 0.42f));
+        DrawTex(c, rad, UISprites.Ring(), new Color(1f, 1f, 1f, active ? 0.85f : 0.60f));
 
         if (icon != null)
         {
@@ -548,6 +555,16 @@ public class MobileInput : MonoBehaviour
     private void DrawJumpCrouchButton()
     {
         DrawNeighborButton(_jumpR, JumpTex(), _crouchHeld, "A");
+    }
+
+    private void DrawRunButton()
+    {
+        DrawNeighborButton(_runR, RunTex(), _runFinger >= 0, "БЕГ");
+    }
+
+    private void DrawFlashButton()
+    {
+        DrawNeighborButton(_flashR, null, Flashlight.IsOn, "\u2600");
     }
 
     /// Кнопка «РАЗБИТЬ»: появляется, когда в руках молоток и прицел на доске.
@@ -586,7 +603,7 @@ public class MobileInput : MonoBehaviour
 
     private static Texture2D TakeTex()
     {
-        if (_takeTex == null) _takeTex = Resources.Load<Texture2D>("UI/take");
+        if (_takeTex == null) _takeTex = Resources.Load<Texture2D>("UI/hand");
         return _takeTex;
     }
 
@@ -596,6 +613,13 @@ public class MobileInput : MonoBehaviour
     {
         if (_jumpTex == null) _jumpTex = Resources.Load<Texture2D>("UI/jump");
         return _jumpTex;
+    }
+
+    private static Texture2D _runTex;
+    private static Texture2D RunTex()
+    {
+        if (_runTex == null) _runTex = Resources.Load<Texture2D>("UI/run");
+        return _runTex;
     }
 
     private static Texture2D _crouchTex;
@@ -611,6 +635,6 @@ public class MobileInput : MonoBehaviour
         MoveX = 0f; MoveZ = 0f; Jump = false;
         LookDX = 0f; LookDY = 0f;
         Interact = false; Throw = false; Crouch = false;
-        DestroyHit = false;
+        DestroyHit = false; Sprint = false; FlashlightToggle = false;
     }
 }
