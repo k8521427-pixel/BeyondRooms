@@ -34,6 +34,13 @@ public class PauseMenuController : MonoBehaviour
     /// рисовать свой UI и не читать ввод, пока игра на паузе.
     public static bool IsPaused;
 
+    /// Открыт ли любой экран меню (титул/лобби, пауза, настройки, админ).
+    /// Отдельный флаг от IsPaused: редактор карты и перезапуск сцены
+    /// дёргают IsPaused напрямую, и мобильные кнопки вылезали в лобби,
+    /// мешали и перехватывали касания. По умолчанию true — до первого
+    /// SetScreen(None) игровых кнопок на экране быть не должно.
+    public static bool MenuOpen = true;
+
     /// Текущий экран меню строкой — только для диагностики в логе.
     public string ScreenName { get { return _screen.ToString(); } }
 
@@ -354,6 +361,7 @@ public class PauseMenuController : MonoBehaviour
     private void SetScreen(MenuScreen s)
     {
         _screen = s;
+        MenuOpen = s != MenuScreen.None;
 
         if (_titlePanel != null) _titlePanel.SetActive(s == MenuScreen.Title);
         // 3D-меню живёт только на титульном экране: камера уходит в комнату
@@ -422,6 +430,10 @@ public class PauseMenuController : MonoBehaviour
     public void StartGame()
     {
         SetScreen(MenuScreen.None);
+        // Игрок мог остаться замороженным после редактора/меню: кнопки
+        // видны, а идти нельзя — «застрял». Явно возвращаем управление.
+        var b = GameBootstrap.I;
+        if (b != null && b.Player != null) b.Player.Unfreeze();
     }
 
     /// Открыть редактор своей карты (кнопка сбоку 3D-меню).
@@ -1025,6 +1037,12 @@ return rt;
         _titleRoom.OnSettings = OpenSettings;
         _titleRoom.OnQuit = QuitGame;
         _titleRoom.OnEditor = OpenEditor;
+
+                // Никаких невидимых слоёв поверх 3D-меню: все картинки титульной
+        // панели, кроме самих кнопок, не должны ловить касания, иначе
+        // физические кнопки щитка не нажимаются.
+        foreach (var img in _titlePanel.GetComponentsInChildren<Image>(true))
+            if (img.GetComponent<Button>() == null) img.raycastTarget = false;
 
         _titlePanel.SetActive(false);
     }

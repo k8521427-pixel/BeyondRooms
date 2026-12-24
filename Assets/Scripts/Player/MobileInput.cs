@@ -109,6 +109,21 @@ public class MobileInput : MonoBehaviour
         get { return Application.isMobilePlatform || ForceShow; }
     }
 
+    /// Кнопки управления — только в самой игре: не в 3D-меню/лобби,
+    /// не на паузе/в настройках/админке и не в редакторе карты.
+    /// В прогулке по своей карте (MapEditor.IsPlaying) кнопки нужны.
+    /// В меню ввод тоже не читаем, иначе невидимый слой перехватывает
+    /// касания и кнопки меню не нажимаются.
+    public bool GameplayVisible
+    {
+        get
+        {
+            return Active && !PauseMenuController.MenuOpen
+                && !PauseMenuController.IsPaused
+                && !(MapEditor.IsOpen && !MapEditor.IsPlaying);
+        }
+    }
+
     // Один экземпляр на игру: второй набор кнопок поверх первого —
     // двоение интерфейса на телефоне.
     private static MobileInput _instance;
@@ -244,7 +259,8 @@ public class MobileInput : MonoBehaviour
     {
         // На паузе мобильный ввод не читаем и не рисуем (иначе тачи будут
         // конфликтовать с кнопками uGUI-меню).
-        if (PauseMenuController.IsPaused || MapEditor.IsOpen)
+        if (PauseMenuController.MenuOpen || PauseMenuController.IsPaused
+            || (MapEditor.IsOpen && !MapEditor.IsPlaying))
         {
             ClearAll();
             return;
@@ -469,7 +485,7 @@ public class MobileInput : MonoBehaviour
     // --- Рисуем интерфейс ---
     private void OnGUI()
     {
-        if (!Active || PauseMenuController.IsPaused || MapEditor.IsOpen) return;
+        if (!GameplayVisible) return;
 
         DrawJoystick();
         DrawActionButton();
