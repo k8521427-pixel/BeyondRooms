@@ -430,10 +430,11 @@ public class PauseMenuController : MonoBehaviour
     public void StartGame()
     {
         SetScreen(MenuScreen.None);
-        // Игрок мог остаться замороженным после редактора/меню: кнопки
-        // видны, а идти нельзя — «застрял». Явно возвращаем управление.
+        // Гарантированный спавн в комнате 0: меню прячется, камера
+        // возвращается на голову, тело телепортируется на спавн,
+        // управление включено. Без этого игрок мог остаться в лобби.
         var b = GameBootstrap.I;
-        if (b != null && b.Player != null) b.Player.Unfreeze();
+        if (b != null) b.StartNewGame();
     }
 
     /// Открыть редактор своей карты (кнопка сбоку 3D-меню).
@@ -1100,7 +1101,12 @@ return rt;
         _pauseStats = LabelLeft(_pauseContent, "", new Vector2(left, -172f), new Vector2(520f, 30f), 20);
         _pauseStats.color = new Color(0.62f, 0.63f, 0.67f, 0.9f);
 
-        cont.onClick.AddListener(() => SetScreen(MenuScreen.None));
+        cont.onClick.AddListener(() =>
+        {
+            SetScreen(MenuScreen.None);
+            var b = GameBootstrap.I;
+            if (b != null) b.EnsurePlayerInCurrentRoom();
+        });
         set.onClick.AddListener(OpenSettings);
         menu.onClick.AddListener(BackToMenu);
         quit.onClick.AddListener(QuitGame);

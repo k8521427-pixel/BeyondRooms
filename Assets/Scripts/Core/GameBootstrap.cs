@@ -1411,6 +1411,44 @@ public class GameBootstrap : MonoBehaviour
         if (Sfx.I != null) Sfx.I.OnCarpet = backrooms;
     }
 
+    /// «Начать игру» из меню: гарантированный спавн в комнате 0.
+    /// Раньше старт только прятал меню и полагался на то, что игрок и
+    /// камера уже стоят где надо; после редактора/меню камера или тело
+    /// оставались в локации лобби (высота +60) — «спавнюсь в лобби».
+    public void StartNewGame()
+    {
+        StageIndex = 0;
+        ApplyStage(false);
+        InBackrooms = false;
+        ApplyStageSpawn();
+        if (Player != null)
+        {
+            Player.ForceCameraHome();
+            Player.Teleport(Player.SpawnPos, Player.SpawnYaw);
+            Player.Unfreeze();
+            Player.Capture(true);
+        }
+        _intro = 0f;
+        _moveEnableAt = 0f;
+        State = Phase.Play;
+        Progress.StartRun();
+        ShowObjective();
+    }
+
+    /// «Продолжить»: если тело или камера застряли в локации меню
+    /// (высота лобби +60), вернуть игрока на спавн текущей комнаты.
+    public void EnsurePlayerInCurrentRoom()
+    {
+        if (Player == null) return;
+        Player.ForceCameraHome();
+        if (Player.transform.position.y > 30f)
+        {
+            ApplyStageSpawn();
+            Player.Teleport(Player.SpawnPos, Player.SpawnYaw);
+        }
+        Player.Unfreeze();
+    }
+
     /// Админ-переход на произвольную комнату (меню по Tab).
     public void JumpToStage(int index, bool backrooms)
     {

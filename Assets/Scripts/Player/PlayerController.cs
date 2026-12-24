@@ -600,6 +600,18 @@ public class PlayerController : MonoBehaviour
         LookEnabled = true;
     }
 
+    /// Камера гарантированно на голове игрока. Меню/редактор уводят её
+    /// в свою локацию; если исходный родитель потерян, без этого игрок
+    /// «спавнился в лобби»: тело в комнате, а вид из меню.
+    public void ForceCameraHome()
+    {
+        if (_cam == null || _head == null) return;
+        _cam.transform.SetParent(_head, false);
+        _cam.transform.localPosition = Vector3.zero;
+        _cam.transform.localRotation = Quaternion.identity;
+        if (_cam.fieldOfView < 60f) _cam.fieldOfView = 78f;
+    }
+
     public void Teleport(Vector3 pos, float yaw)
     {
         if (_cc != null) _cc.enabled = false;
