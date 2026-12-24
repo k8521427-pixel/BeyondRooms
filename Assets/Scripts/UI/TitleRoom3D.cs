@@ -119,12 +119,6 @@ public class TitleRoom3D : MonoBehaviour
             _cam.transform.localPosition = Vector3.zero;
             _cam.transform.localRotation = Quaternion.identity;
         }
-        else
-        {
-            // Родитель потерян — камера не должна остаться в лобби.
-            var b = GameBootstrap.I;
-            if (b != null && b.Player != null) b.Player.ForceCameraHome();
-        }
         _cam.fieldOfView = _camFov > 1f ? _camFov : 78f;
         _cam = null;
         _camParent = null;

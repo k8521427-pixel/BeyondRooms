@@ -154,10 +154,6 @@ public class PlayerController : MonoBehaviour
         _cam.allowHDR = true;
         _cam.allowMSAA = true;
 
-        // Слушатель звука — на камере игрока: 3D-звуки (гул Гула, шаги,
-        // броски) должны считаться от головы, а не от начала координат.
-        camGo.AddComponent<AudioListener>();
-
         // Постобработка (пикселизация/квантование/виньетка).
         camGo.AddComponent<PostFX>();
 
@@ -186,9 +182,8 @@ public class PlayerController : MonoBehaviour
         fll.shadows = LightShadows.Hard;
         fll.shadowStrength = 0.85f;
         fll.shadowResolution = UnityEngine.Rendering.LightShadowResolution.Medium;
-        fll.shadowBias = 0.02f;
-        fll.shadowNormalBias = 0.35f;
-        fll.shadowNearPlane = 0.05f;
+        fll.shadowBias = 0.06f;
+        fll.shadowNormalBias = 0.8f;
         fll.renderMode = LightRenderMode.ForcePixel;
         fl.AddComponent<Flashlight>();
     }
@@ -380,8 +375,8 @@ public class PlayerController : MonoBehaviour
         wish.y = 0f;
         var mag = wish.magnitude;
         if (mag > 0.001f) wish /= mag;
-        var running = UseMobile ? (_mi != null && _mi.Sprint)
-            : (Input.GetKey(KeyCode.LeftShift) || Input.GetKey(KeyCode.RightShift));
+        var running = !UseMobile
+            && (Input.GetKey(KeyCode.LeftShift) || Input.GetKey(KeyCode.RightShift));
         // Присед замедляет шаг и отменяет бег.
         var speed = _crouch ? CrouchSpeed
             : (running ? RunSpeed : WalkSpeed);
@@ -467,8 +462,8 @@ public class PlayerController : MonoBehaviour
         var dir = right * ix + fwd * iz + Vector3.up * up;
         if (dir.sqrMagnitude > 0.001f) dir.Normalize();
 
-        var running = UseMobile ? (_mi != null && _mi.Sprint)
-            : (Input.GetKey(KeyCode.LeftShift) || Input.GetKey(KeyCode.RightShift));
+        var running = !UseMobile
+            && (Input.GetKey(KeyCode.LeftShift) || Input.GetKey(KeyCode.RightShift));
         var baseSpeed = running ? RunSpeed : WalkSpeed;
         var speed = baseSpeed * Mathf.Max(0.1f, SpeedMultiplier) * 2.2f;   // полёт чуть быстрее
 
@@ -598,18 +593,6 @@ public class PlayerController : MonoBehaviour
     {
         MoveEnabled = true;
         LookEnabled = true;
-    }
-
-    /// Камера гарантированно на голове игрока. Меню/редактор уводят её
-    /// в свою локацию; если исходный родитель потерян, без этого игрок
-    /// «спавнился в лобби»: тело в комнате, а вид из меню.
-    public void ForceCameraHome()
-    {
-        if (_cam == null || _head == null) return;
-        _cam.transform.SetParent(_head, false);
-        _cam.transform.localPosition = Vector3.zero;
-        _cam.transform.localRotation = Quaternion.identity;
-        if (_cam.fieldOfView < 60f) _cam.fieldOfView = 78f;
     }
 
     public void Teleport(Vector3 pos, float yaw)

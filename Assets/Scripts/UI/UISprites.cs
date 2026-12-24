@@ -11,7 +11,7 @@ public static class UISprites
 {
     private static Sprite _knob, _check, _arrow, _rounded;
     private static Texture2D _heartFull, _heartEmpty;
-    private static Texture2D _octagon, _circle, _ring;
+    private static Texture2D _octagon;
 
     /// Белый восьмиугольник с мягким краем (альфа-маска).
     ///
@@ -49,41 +49,6 @@ public static class UISprites
         t.Apply();
         _octagon = t;
         return _octagon;
-    }
-
-    /// Белый круг с мягким краем (мобильные кнопки как на референсе).
-    public static Texture2D Circle()
-    {
-        if (_circle != null) return _circle;
-        const int n = 128;
-        var t = new Texture2D(n, n, TextureFormat.RGBA32, false);
-        t.wrapMode = TextureWrapMode.Clamp; t.filterMode = FilterMode.Bilinear;
-        var c = (n - 1) * 0.5f; var r = c - 1f;
-        for (var y = 0; y < n; y++)
-        for (var x = 0; x < n; x++)
-        {
-            var d = Mathf.Sqrt((x-c)*(x-c) + (y-c)*(y-c)) / r;
-            t.SetPixel(x, y, new Color(1f,1f,1f, Mathf.Clamp01((1f-d)*r*1.2f)));
-        }
-        t.Apply(); _circle = t; return _circle;
-    }
-
-    /// Белое кольцо-обводка для джойстика и круглых кнопок.
-    public static Texture2D Ring()
-    {
-        if (_ring != null) return _ring;
-        const int n = 160;
-        var t = new Texture2D(n, n, TextureFormat.RGBA32, false);
-        t.wrapMode = TextureWrapMode.Clamp; t.filterMode = FilterMode.Bilinear;
-        var c = (n - 1) * 0.5f; var r = c - 1f;
-        for (var y = 0; y < n; y++)
-        for (var x = 0; x < n; x++)
-        {
-            var d = Mathf.Sqrt((x-c)*(x-c) + (y-c)*(y-c)) / r;
-            var a = Mathf.Clamp01((1f-d)*r*1.2f) * Mathf.Clamp01((d-0.90f)*r*0.55f);
-            t.SetPixel(x, y, new Color(1f,1f,1f,a));
-        }
-        t.Apply(); _ring = t; return _ring;
     }
 
     /// Текстура сердца для HUD (процедурная, без внешних картинок).

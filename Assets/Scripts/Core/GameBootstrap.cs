@@ -119,9 +119,6 @@ public class GameBootstrap : MonoBehaviour
 
     private void Awake()
     {
-        // Один бутстрап: второй создал бы второго игрока с вторым
-        // мобильным интерфейсом поверх первого.
-        if (I != null && I != this) { Destroy(gameObject); return; }
         I = this;
 
         // Android-ядро: сбросить настройки графики старых схем до всего
@@ -750,8 +747,8 @@ public class GameBootstrap : MonoBehaviour
             // Единый вид: пол/потолок/стены — как на эталонном 3-м уровне.
             // Комнаты из сцены запечены старыми материалами, поэтому приводим
             // их к нужным текстурам здесь (сцену не пересобираем).
-            RoomBuilder.ReskinRoom(s.Real, false, i);
-            RoomBuilder.ReskinRoom(s.Back, true, i);
+            RoomBuilder.ReskinRoom(s.Real, false);
+            RoomBuilder.ReskinRoom(s.Back, true);
 
             // Диагностика в автотесте: видно, какая текстура реально встала на
             // стены. Без неё «текстура не применилась» выглядит как «текстура
@@ -1409,44 +1406,6 @@ public class GameBootstrap : MonoBehaviour
         ApplyStage(backrooms);
         // Шаги: в бэкрумсе ковёр (глухие), в обычной комнате — бетон.
         if (Sfx.I != null) Sfx.I.OnCarpet = backrooms;
-    }
-
-    /// «Начать игру» из меню: гарантированный спавн в комнате 0.
-    /// Раньше старт только прятал меню и полагался на то, что игрок и
-    /// камера уже стоят где надо; после редактора/меню камера или тело
-    /// оставались в локации лобби (высота +60) — «спавнюсь в лобби».
-    public void StartNewGame()
-    {
-        StageIndex = 0;
-        ApplyStage(false);
-        InBackrooms = false;
-        ApplyStageSpawn();
-        if (Player != null)
-        {
-            Player.ForceCameraHome();
-            Player.Teleport(Player.SpawnPos, Player.SpawnYaw);
-            Player.Unfreeze();
-            Player.Capture(true);
-        }
-        _intro = 0f;
-        _moveEnableAt = 0f;
-        State = Phase.Play;
-        Progress.StartRun();
-        ShowObjective();
-    }
-
-    /// «Продолжить»: если тело или камера застряли в локации меню
-    /// (высота лобби +60), вернуть игрока на спавн текущей комнаты.
-    public void EnsurePlayerInCurrentRoom()
-    {
-        if (Player == null) return;
-        Player.ForceCameraHome();
-        if (Player.transform.position.y > 30f)
-        {
-            ApplyStageSpawn();
-            Player.Teleport(Player.SpawnPos, Player.SpawnYaw);
-        }
-        Player.Unfreeze();
     }
 
     /// Админ-переход на произвольную комнату (меню по Tab).

@@ -23,10 +23,6 @@ public class MapEditor : MonoBehaviour
 {
     public static bool IsOpen { get; private set; }
 
-    /// Прогулка по своей карте («Играть»): здесь игровые мобильные
-    /// кнопки нужны, в отличие от режима редактирования.
-    public static bool IsPlaying { get; private set; }
-
     private System.Action _onExit;
 
     private static readonly Vector3 Origin = new Vector3(0f, 120f, 0f);
@@ -122,7 +118,7 @@ public class MapEditor : MonoBehaviour
         if (!_built) BuildWorld();
         _root.SetActive(true);
         IsOpen = true;
-        _playing = false; IsPlaying = false;
+        _playing = false;
         _erase = false;
         RefreshErase();
         Select(0);
@@ -157,7 +153,7 @@ public class MapEditor : MonoBehaviour
             b.Player.Unfreeze();
         }
         IsOpen = false;
-        _playing = false; IsPlaying = false;
+        _playing = false;
         if (_canvas != null) _canvas.gameObject.SetActive(false);
         if (_root != null) _root.SetActive(false);
         if (_onExit != null) _onExit();
@@ -168,7 +164,7 @@ public class MapEditor : MonoBehaviour
     private void PlayMap()
     {
         Save(silent: true);
-        _playing = true; IsPlaying = true;
+        _playing = true;
         _editUi.SetActive(false);
         _playUi.SetActive(true);
         if (_ghost != null) _ghost.SetActive(false);
@@ -187,7 +183,7 @@ public class MapEditor : MonoBehaviour
     /// Обратно из прогулки в полёт редактора.
     private void BackToEdit()
     {
-        _playing = false; IsPlaying = false;
+        _playing = false;
         _editUi.SetActive(true);
         _playUi.SetActive(false);
         PauseMenuController.IsPaused = true;

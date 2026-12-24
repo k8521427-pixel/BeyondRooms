@@ -34,13 +34,6 @@ public class PauseMenuController : MonoBehaviour
     /// рисовать свой UI и не читать ввод, пока игра на паузе.
     public static bool IsPaused;
 
-    /// Открыт ли любой экран меню (титул/лобби, пауза, настройки, админ).
-    /// Отдельный флаг от IsPaused: редактор карты и перезапуск сцены
-    /// дёргают IsPaused напрямую, и мобильные кнопки вылезали в лобби,
-    /// мешали и перехватывали касания. По умолчанию true — до первого
-    /// SetScreen(None) игровых кнопок на экране быть не должно.
-    public static bool MenuOpen = true;
-
     /// Текущий экран меню строкой — только для диагностики в логе.
     public string ScreenName { get { return _screen.ToString(); } }
 
@@ -112,14 +105,8 @@ public class PauseMenuController : MonoBehaviour
     /// «Ещё раз»: игрок уже видел титул и хочет сразу в игру.
     public static bool SkipTitleOnce;
 
-    private static PauseMenuController _instance;
-
     private void Awake()
     {
-        // Один контроллер меню: второй построил бы второй Canvas с
-        // кнопками паузы/ADM поверх первого.
-        if (_instance != null && _instance != this) { Destroy(this); return; }
-        _instance = this;
         _manager = GetComponent<GraphicsSettingsManager>();
         if (_manager == null) _manager = gameObject.AddComponent<GraphicsSettingsManager>();
         _settings = GetComponent<SettingsUI>();
@@ -361,7 +348,6 @@ public class PauseMenuController : MonoBehaviour
     private void SetScreen(MenuScreen s)
     {
         _screen = s;
-        MenuOpen = s != MenuScreen.None;
 
         if (_titlePanel != null) _titlePanel.SetActive(s == MenuScreen.Title);
         // 3D-меню живёт только на титульном экране: камера уходит в комнату
@@ -430,11 +416,6 @@ public class PauseMenuController : MonoBehaviour
     public void StartGame()
     {
         SetScreen(MenuScreen.None);
-        // Гарантированный спавн в комнате 0: меню прячется, камера
-        // возвращается на голову, тело телепортируется на спавн,
-        // управление включено. Без этого игрок мог остаться в лобби.
-        var b = GameBootstrap.I;
-        if (b != null) b.StartNewGame();
     }
 
     /// Открыть редактор своей карты (кнопка сбоку 3D-меню).
@@ -1039,12 +1020,6 @@ return rt;
         _titleRoom.OnQuit = QuitGame;
         _titleRoom.OnEditor = OpenEditor;
 
-                // Никаких невидимых слоёв поверх 3D-меню: все картинки титульной
-        // панели, кроме самих кнопок, не должны ловить касания, иначе
-        // физические кнопки щитка не нажимаются.
-        foreach (var img in _titlePanel.GetComponentsInChildren<Image>(true))
-            if (img.GetComponent<Button>() == null) img.raycastTarget = false;
-
         _titlePanel.SetActive(false);
     }
 
@@ -1101,12 +1076,7 @@ return rt;
         _pauseStats = LabelLeft(_pauseContent, "", new Vector2(left, -172f), new Vector2(520f, 30f), 20);
         _pauseStats.color = new Color(0.62f, 0.63f, 0.67f, 0.9f);
 
-        cont.onClick.AddListener(() =>
-        {
-            SetScreen(MenuScreen.None);
-            var b = GameBootstrap.I;
-            if (b != null) b.EnsurePlayerInCurrentRoom();
-        });
+        cont.onClick.AddListener(() => SetScreen(MenuScreen.None));
         set.onClick.AddListener(OpenSettings);
         menu.onClick.AddListener(BackToMenu);
         quit.onClick.AddListener(QuitGame);
@@ -1124,7 +1094,7 @@ return rt;
         mrt.anchoredPosition = new Vector2(-20f, -20f);
         var mlabel = mb.GetComponentInChildren<Text>();
         if (mlabel != null) { mlabel.text = "II"; mlabel.font = font; mlabel.fontSize = 36; }
-        StyleButtonColor(mb.GetComponent<Button>(), new Color(0.08f, 0.08f, 0.09f, 0.25f), font);
+        StyleButtonColor(mb.GetComponent<Button>(), new Color(0.08f, 0.08f, 0.09f, 0.50f), font);
         mb.GetComponent<Button>().onClick.AddListener(TogglePause);
         _mobilePauseButton = mb;
         _mobilePauseButton.SetActive(MobileInputActive());
@@ -1139,7 +1109,7 @@ return rt;
         art.anchoredPosition = new Vector2(-20f, -118f);
         var alabel = ab.GetComponentInChildren<Text>();
         if (alabel != null) { alabel.text = "ADM"; alabel.font = font; alabel.fontSize = 30; }
-        StyleButtonColor(ab.GetComponent<Button>(), new Color(0.08f, 0.08f, 0.09f, 0.25f), font);
+        StyleButtonColor(ab.GetComponent<Button>(), new Color(0.08f, 0.08f, 0.09f, 0.50f), font);
         ab.GetComponent<Button>().onClick.AddListener(ToggleAdmin);
         _mobileAdminButton = ab;
         _mobileAdminButton.SetActive(MobileInputActive());
