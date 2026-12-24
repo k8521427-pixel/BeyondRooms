@@ -109,6 +109,21 @@ public class MobileInput : MonoBehaviour
         get { return Application.isMobilePlatform || ForceShow; }
     }
 
+    // Один экземпляр на игру: второй набор кнопок поверх первого —
+    // двоение интерфейса на телефоне.
+    private static MobileInput _instance;
+
+    private void Awake()
+    {
+        if (_instance != null && _instance != this) { Destroy(this); return; }
+        _instance = this;
+    }
+
+    private void OnDestroy()
+    {
+        if (_instance == this) _instance = null;
+    }
+
     private void Start()
     {
         ComputeLayout();
@@ -229,7 +244,7 @@ public class MobileInput : MonoBehaviour
     {
         // На паузе мобильный ввод не читаем и не рисуем (иначе тачи будут
         // конфликтовать с кнопками uGUI-меню).
-        if (PauseMenuController.IsPaused)
+        if (PauseMenuController.IsPaused || MapEditor.IsOpen)
         {
             ClearAll();
             return;
@@ -454,7 +469,7 @@ public class MobileInput : MonoBehaviour
     // --- Рисуем интерфейс ---
     private void OnGUI()
     {
-        if (!Active || PauseMenuController.IsPaused) return;
+        if (!Active || PauseMenuController.IsPaused || MapEditor.IsOpen) return;
 
         DrawJoystick();
         DrawActionButton();

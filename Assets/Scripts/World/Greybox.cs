@@ -157,7 +157,15 @@ public static class Greybox
     /// бэкрумса с картой гладкости бликовали и читались как «золото».
     public static Material TexturedMatte(string set, float tiling, Color? tint = null)
     {
-        var key = "M|" + set + "|" + tiling.ToString("F2") + "|" + (tint.HasValue ? tint.Value.ToString() : "w");
+        return TexturedMatteScaled(set, new Vector2(tiling, tiling), tint);
+    }
+
+    /// Матовый материал с разным повторением по осям: нужно обоям, где
+    /// повтор считается от размера стены в метрах, иначе узор тянется.
+    public static Material TexturedMatteScaled(string set, Vector2 scale, Color? tint = null)
+    {
+        var key = "MS|" + set + "|" + scale.x.ToString("F3") + "x" + scale.y.ToString("F3")
+                  + "|" + (tint.HasValue ? tint.Value.ToString() : "w");
         Material cached;
         if (_cache.TryGetValue(key, out cached) && cached != null) return cached;
 
@@ -170,7 +178,7 @@ public static class Greybox
         {
             Smooth(albedo);
             m.SetTexture("_MainTex", albedo);
-            m.SetTextureScale("_MainTex", new Vector2(tiling, tiling));
+            m.SetTextureScale("_MainTex", scale);
         }
 
         var normal = Resources.Load<Texture2D>("Textures/" + set + "_normal");
@@ -178,7 +186,7 @@ public static class Greybox
         {
             Smooth(normal);
             m.SetTexture("_BumpMap", normal);
-            m.SetTextureScale("_BumpMap", new Vector2(tiling, tiling));
+            m.SetTextureScale("_BumpMap", scale);
             m.SetFloat("_BumpScale", 0.7f);
             m.EnableKeyword("_NORMALMAP");
         }

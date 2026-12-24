@@ -105,8 +105,14 @@ public class PauseMenuController : MonoBehaviour
     /// «Ещё раз»: игрок уже видел титул и хочет сразу в игру.
     public static bool SkipTitleOnce;
 
+    private static PauseMenuController _instance;
+
     private void Awake()
     {
+        // Один контроллер меню: второй построил бы второй Canvas с
+        // кнопками паузы/ADM поверх первого.
+        if (_instance != null && _instance != this) { Destroy(this); return; }
+        _instance = this;
         _manager = GetComponent<GraphicsSettingsManager>();
         if (_manager == null) _manager = gameObject.AddComponent<GraphicsSettingsManager>();
         _settings = GetComponent<SettingsUI>();

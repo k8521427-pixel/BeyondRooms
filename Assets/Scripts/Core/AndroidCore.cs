@@ -76,8 +76,11 @@ public static class AndroidCore
     /// убирается, а вызывающий код продолжает работу (меню важнее настроек).
     public static T SafeAddComponent<T>(GameObject go) where T : Component
     {
-        T component = null;
-        Step("add-" + typeof(T).Name, () => { component = go.AddComponent<T>(); });
+        // Уже есть такой компонент — второй не добавляем: дубли UI
+        // (кнопки паузы/ADM) двоились на телефоне.
+        T component = go.GetComponent<T>();
+        if (component == null)
+            Step("add-" + typeof(T).Name, () => { component = go.AddComponent<T>(); });
         return component;
     }
 

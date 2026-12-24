@@ -119,6 +119,9 @@ public class GameBootstrap : MonoBehaviour
 
     private void Awake()
     {
+        // Один бутстрап: второй создал бы второго игрока с вторым
+        // мобильным интерфейсом поверх первого.
+        if (I != null && I != this) { Destroy(gameObject); return; }
         I = this;
 
         // Android-ядро: сбросить настройки графики старых схем до всего
@@ -747,8 +750,8 @@ public class GameBootstrap : MonoBehaviour
             // Единый вид: пол/потолок/стены — как на эталонном 3-м уровне.
             // Комнаты из сцены запечены старыми материалами, поэтому приводим
             // их к нужным текстурам здесь (сцену не пересобираем).
-            RoomBuilder.ReskinRoom(s.Real, false);
-            RoomBuilder.ReskinRoom(s.Back, true);
+            RoomBuilder.ReskinRoom(s.Real, false, i);
+            RoomBuilder.ReskinRoom(s.Back, true, i);
 
             // Диагностика в автотесте: видно, какая текстура реально встала на
             // стены. Без неё «текстура не применилась» выглядит как «текстура

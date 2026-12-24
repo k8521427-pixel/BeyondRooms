@@ -263,6 +263,17 @@ public static class RoomBuilder
         return Greybox.TexturedMatte("wallpaper", 1f, new Color(1.35f, 1.08f, 0.42f));
     }
 
+    /// Обои бэкрумса комнаты 10: жёлто-оливковые стрелки с картинки игрока.
+    /// Тайл текстуры — 12 колонок стрелок на 12 рядов, физически 2.52×2.67 м,
+    /// поэтому повтор считается от размера конкретной стены: узор не тянется
+    /// и не двоится на длинных стенах огромной комнаты.
+    public static Material Room10BackWallMaterial(float length, float height)
+    {
+        var scale = new Vector2(Mathf.Max(0.01f, length) / 2.52f,
+                                Mathf.Max(0.01f, height) / 2.67f);
+        return Greybox.TexturedMatteScaled("wallpaper_room10", scale, Color.white);
+    }
+
     /// Материал стен зала бассейна: влажная оливково-зелёная штукатурка.
     /// Оттенок взят с референсов — там стены уходят в тёмный мох, особенно
     /// вверху, а не в жёлтый бэкрумс.
@@ -282,7 +293,7 @@ public static class RoomBuilder
     /// Нужно потому, что комнаты 1,2,4–10 лежат в сцене, запечённые СТАРЫМИ
     /// материалами (сохранены ассетами Assets/Rooms/Materials). Здесь мы
     /// приводим их к единому виду, не пересобирая сцену.
-    public static void ReskinRoom(Transform room, bool backrooms)
+    public static void ReskinRoom(Transform room, bool backrooms, int stageIndex = -1)
     {
         if (room == null) return;
 
@@ -314,7 +325,18 @@ public static class RoomBuilder
             else if (n == "Ceiling") m = ceilMat;
             else if (n == "ExitFloor" || n == "ExitCeil" || n == "Exit_N" || n == "Exit_S") m = exitMat;
             else if (n == "WallWest" || n == "WallEast" || n == "WallSouth" || n == "WallNorth"
-                     || n.StartsWith("West_") || n.StartsWith("East_")) m = wallMat;
+                     || n.StartsWith("West_") || n.StartsWith("East_"))
+            {
+                // Комната 10, бэкрумс: свои обои со стрелками, повтор от
+                // размера стены (куб единичный, масштаб = размер в метрах).
+                if (backrooms && stageIndex == 9)
+                {
+                    var sc = r.transform.lossyScale;
+                    m = Room10BackWallMaterial(
+                        Mathf.Max(Mathf.Abs(sc.x), Mathf.Abs(sc.z)), Mathf.Abs(sc.y));
+                }
+                else m = wallMat;
+            }
             else if (poolRoom && n.StartsWith("Floor")) m = floorMat;
             else continue;
 
